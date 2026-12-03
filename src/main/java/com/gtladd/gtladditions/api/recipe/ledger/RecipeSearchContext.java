@@ -3,6 +3,7 @@ package com.gtladd.gtladditions.api.recipe.ledger;
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine;
 import org.gtlcore.gtlcore.api.machine.trait.MEPatternRecipeHandlePart;
 import org.gtlcore.gtlcore.api.machine.trait.RecipeHandlePart;
+import org.gtlcore.gtlcore.api.recipe.IParallelLogic;
 import org.gtlcore.gtlcore.api.recipe.RecipeResult;
 import org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEPatternBufferPartMachineBase;
 
@@ -376,7 +377,18 @@ public final class RecipeSearchContext {
         buildSnapshot();
         ensureLedger();
         var supply = domainOf(recipe);
-        return supply == null ? 0 : Math.min(limit, poolCapOf(recipe, supply));
+        // 未与本轮 domain 绑定的配方（整表回落/预取的候选）退回 gtlcore 的 handler 口径，
+        // 不能直接返回 0：那会让所有回落候选在 ParallelCalculate 里被判成「0 并行」而全灭。
+        if (supply == null) {
+            long fallback;
+            try {
+                fallback = IParallelLogic.getMaxParallel(machine, recipe, limit);
+            } catch (Throwable ignored) {
+                return limit;
+            }
+            return Math.min(limit, Math.max(0L, fallback));
+        }
+        return Math.min(limit, poolCapOf(recipe, supply));
     }
 
     public void deductRecipe(GTRecipe consumed) {
@@ -392,6 +404,22 @@ public final class RecipeSearchContext {
         bumpHit(consumed);
         fixPatternCache(origin, consumed);
         deduct(plan);
+    }
+
+    public void deductConsumed(GTRecipe consumed) {
+        if (stale) return;
+        buildSnapshot();
+        ensureLedger();
+        deductOnce(consumed);
+    }
+
+    /** 这条配方在当前料池里是否连 1 份都做不了；未与本轮 domain 绑定的配方一律放行（交真实匹配裁决）。 */
+    public boolean cannotProduce(GTRecipe recipe) {
+        if (stale || recipe == null) return false;
+        buildSnapshot();
+        ensureLedger();
+        var supply = domainOf(recipe);
+        return supply != null && poolCapOf(recipe, supply) <= 0;
     }
 
     boolean deductOnce(GTRecipe recipe) {

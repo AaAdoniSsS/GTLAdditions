@@ -473,7 +473,7 @@ object MultiBlockMachine {
                         coilMultiplier * 0.6,
                         coilMultiplier * 0.4
                     )
-                    getRecipeLogic().setReduction(
+                    setReduction(
                         multiplier.reduceEUt,
                         multiplier.reduceDuration
                     )
@@ -580,7 +580,7 @@ object MultiBlockMachine {
 
                 override fun modifyRecipe(recipe: GTRecipe): FastRecipeModify.ReduceResult {
                     val multiplier = FastRecipeModify.ReduceResult(0.6, 0.2)
-                    getRecipeLogic().setReduction(multiplier.reduceEUt, multiplier.reduceDuration)
+                    setReduction(multiplier.reduceEUt, multiplier.reduceDuration)
                     return multiplier
                 }
             }

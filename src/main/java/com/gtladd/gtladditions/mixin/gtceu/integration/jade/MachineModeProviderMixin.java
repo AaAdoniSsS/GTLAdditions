@@ -5,6 +5,7 @@ import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
 import com.gregtechceu.gtceu.integration.jade.provider.MachineModeProvider;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -16,11 +17,14 @@ import com.gtladd.gtladditions.api.machine.IGTLAddMachine;
 import com.gtladd.gtladditions.api.machine.IMultipleRecipeTypeMachine;
 import com.gtladd.gtladditions.api.machine.IThreadMachine;
 import com.gtladd.gtladditions.api.recipe.MultiGTRecipeType;
+import com.gtladd.gtladditions.config.GTLAddMachineMode;
+import com.gtladd.gtladditions.engine.MultiModeRecipeLogic;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.ITooltip;
 import snownee.jade.api.config.IPluginConfig;
+import snownee.jade.api.ui.BoxStyle;
 
 import java.util.Arrays;
 
@@ -79,14 +83,41 @@ public class MachineModeProviderMixin {
                 }
             }
         }
-        if (serverData.contains("multiMode")) {
-            boolean isMode = serverData.getBoolean("multiMode");
+        if (serverData.contains("gtladditions_mode")) {
             iTooltip.add(Component.translatable("gtceu.machine.multiple_recipe.gui.2").append(": ")
-                    .append(Component.translatable("gtceu.machine.multiple_recipe.gui." + (isMode ? "0" : "1"))));
+                    .append(Component.translatable(serverData.getString("gtladditions_mode"))));
         }
         if (serverData.contains("gtladditions_threads")) {
             iTooltip.add(Component.translatable("gtladditions.jade.threads",
                     serverData.getInt("gtladditions_threads")).withStyle(ChatFormatting.AQUA));
+        }
+        if (serverData.contains("gtladditions_diag")) {
+            iTooltip.add(Component.literal(serverData.getString("gtladditions_diag")).withStyle(ChatFormatting.GRAY));
+        }
+        if (serverData.contains("gtladditions_batch_total")) {
+            iTooltip.add(Component.translatable("gtladditions.monitor.summary",
+                    serverData.getInt("gtladditions_batch_total")).withStyle(ChatFormatting.GOLD));
+        }
+        if (serverData.contains("gtladditions_batches")) {
+            var batches = serverData.getList("gtladditions_batches", CompoundTag.TAG_COMPOUND);
+            var helper = iTooltip.getElementHelper();
+            for (int i = 0; i < batches.size(); i++) {
+                var one = batches.getCompound(i);
+                int duration = Math.max(1, one.getInt("d"));
+                int progress = Math.max(0, Math.min(duration, one.getInt("p")));
+                var bar = duration > 20 ? Component.translatable("gtceu.jade.progress_sec",
+                        Math.round(progress / 20f), Math.round(duration / 20f)) : Component.translatable("gtceu.jade.progress_tick", progress, duration);
+                var text = Component.literal("#" + (i + 1) + "  ").append(bar);
+                iTooltip.add(helper.progress((float) progress / duration, text,
+                        helper.progressStyle().color(0xFF4CBB17).textColor(-1),
+                        Util.make(BoxStyle.DEFAULT, box -> box.borderColor = -11184811),
+                        true));
+            }
+            int total = serverData.getInt("gtladditions_batch_total");
+            if (total > batches.size()) {
+                iTooltip.add(Component.translatable("gtladditions.jade.batches_folded", total - batches.size())
+                        .withStyle(ChatFormatting.GRAY));
+            }
         }
     }
 
@@ -123,7 +154,13 @@ public class MachineModeProviderMixin {
                 }
             }
             if (blockEntity.getMetaMachine() instanceof IGTLAddMachine addMachine) {
-                if (addMachine.useModes()) compoundTag.putBoolean("multiMode", addMachine.isMultipleMode());
+                if (addMachine.useModes()) {
+                    GTLAddMachineMode mode = addMachine.getAddMode();
+                    compoundTag.putString("gtladditions_mode",
+                            mode == GTLAddMachineMode.EQUALLY_DIVIDED_MODE ? "gtceu.machine.multiple_recipe.gui.0" :
+                                    mode == GTLAddMachineMode.EXTREME_MODE ? "gtceu.machine.multiple_recipe.gui.1" :
+                                            "gtceu.machine.multiple_recipe.gui.3");
+                }
             }
             if (blockEntity.getMetaMachine() instanceof IThreadMachine threadMachine) {
                 int threads = threadMachine.getThreads();
@@ -132,6 +169,27 @@ public class MachineModeProviderMixin {
                     logicMachine.getRecipeLogic() instanceof org.gtlcore.gtlcore.common.machine.trait.MultipleRecipesLogic) {
                         compoundTag.putInt("gtladditions_threads", 64);
                     }
+            if (blockEntity.getMetaMachine() instanceof IRecipeLogicMachine logicMachine &&
+                    logicMachine.getRecipeLogic() instanceof MultiModeRecipeLogic threaded) {
+                int total = threaded.runningBatches();
+                if (total > 0) {
+                    var batches = threaded.snapshotBatches();
+                    var list = new ListTag();
+                    for (int i = 0; i < batches.size() && i < 5; i++) {
+                        MultiModeRecipeLogic.BatchView view = batches.get(i);
+                        var one = new CompoundTag();
+                        one.putInt("p", view.progress());
+                        one.putInt("d", view.duration());
+                        list.add(one);
+                    }
+                    compoundTag.put("gtladditions_batches", list);
+                    compoundTag.putInt("gtladditions_batch_total", total);
+                }
+                String diag = threaded.diagnosticDetail();
+                if (!diag.isEmpty()) {
+                    compoundTag.putString("gtladditions_diag", diag.length() > 200 ? diag.substring(0, 200) + "…" : diag);
+                }
+            }
         }
     }
 }

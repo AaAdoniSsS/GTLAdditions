@@ -91,7 +91,7 @@ class BiologicalSimulationLaboratory(holder: IMachineBlockEntity) :
 
     override fun modifyRecipe(recipe: GTRecipe): FastRecipeModify.ReduceResult {
         val multiplier = FastRecipeModify.ReduceResult(reduceEUt, reduceDuration)
-        getRecipeLogic().setReduction(multiplier.reduceEUt, multiplier.reduceDuration)
+        setReduction(multiplier.reduceEUt, multiplier.reduceDuration)
         return multiplier
     }
 
@@ -134,7 +134,7 @@ class BiologicalSimulationLaboratory(holder: IMachineBlockEntity) :
         this.maxParallels = maxParallels
         this.reduceEUt = reduceEUt
         this.reduceDuration = reduceDuration
-        getRecipeLogic().setReduction(reduceEUt, reduceDuration)
+        setReduction(reduceEUt, reduceDuration)
     }
 
     override fun getMaxParallel(): Int = maxParallels

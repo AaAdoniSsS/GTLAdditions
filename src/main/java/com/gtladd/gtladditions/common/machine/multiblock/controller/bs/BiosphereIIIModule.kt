@@ -50,9 +50,9 @@ abstract class BiosphereIIIModule(holder: IMachineBlockEntity) :
 
     override fun onConnected(host: BiosphereIIIController) {
         super.onConnected(host)
-        getRecipeLogic().markLastRecipeDirty()
-        if (getRecipeLogic().isWorkingEnabled) {
-            getRecipeLogic().status = RecipeLogic.Status.IDLE
+        recipeLogic.markLastRecipeDirty()
+        if (recipeLogic.isWorkingEnabled) {
+            recipeLogic.status = RecipeLogic.Status.IDLE
         }
     }
 

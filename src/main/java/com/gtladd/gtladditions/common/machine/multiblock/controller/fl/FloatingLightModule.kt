@@ -52,9 +52,9 @@ abstract class FloatingLightModule(holder: IMachineBlockEntity) :
 
     override fun onConnected(host: FloatingLightController) {
         super.onConnected(host)
-        getRecipeLogic().markLastRecipeDirty()
-        if (getRecipeLogic().isWorkingEnabled) {
-            getRecipeLogic().status = RecipeLogic.Status.IDLE
+        recipeLogic.markLastRecipeDirty()
+        if (recipeLogic.isWorkingEnabled) {
+            recipeLogic.status = RecipeLogic.Status.IDLE
         }
     }
 
@@ -69,7 +69,7 @@ abstract class FloatingLightModule(holder: IMachineBlockEntity) :
         } else {
             super.modifyRecipe(recipe)
         }
-        getRecipeLogic().setReduction(multiplier.reduceEUt, multiplier.reduceDuration)
+        setReduction(multiplier.reduceEUt, multiplier.reduceDuration)
         return multiplier
     }
 

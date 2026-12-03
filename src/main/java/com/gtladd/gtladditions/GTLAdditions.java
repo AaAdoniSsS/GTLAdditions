@@ -1,17 +1,21 @@
 package com.gtladd.gtladditions;
 
+import org.gtlcore.gtlcore.integration.monitor.MachineMonitorContent;
+
 import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.data.chemical.material.event.MaterialEvent;
 import com.gregtechceu.gtceu.api.data.chemical.material.event.MaterialRegistryEvent;
 import com.gregtechceu.gtceu.api.machine.MachineDefinition;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
 
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.MissingMappingsEvent;
 
 import com.gtladd.gtladditions.api.registry.GTLAddRegistration;
 import com.gtladd.gtladditions.common.ForgeEvent;
@@ -36,6 +40,7 @@ public class GTLAdditions {
         IEventBus modEventBus = context.getModEventBus();
         MinecraftForge.EVENT_BUS.register(this);
         MinecraftForge.EVENT_BUS.addListener(ForgeEvent::onLevelUnload);
+        MinecraftForge.EVENT_BUS.addListener(GTLAdditions::remapLegacyMonitor);
         modEventBus.addListener(this::addMaterialRegistries);
         modEventBus.addListener(this::addMaterials);
         GTLAddRegistration.REGISTRATE.registerEventListeners(modEventBus);
@@ -54,6 +59,20 @@ public class GTLAdditions {
 
     private void addMaterials(MaterialEvent event) {
         GTLAddMaterial.init();
+    }
+
+    private static void remapLegacyMonitor(MissingMappingsEvent event) {
+        var legacy = id("concurrent_monitor_panel");
+        for (var mapping : event.getMappings(Registries.BLOCK, MOD_ID)) {
+            if (mapping.getKey().equals(legacy)) {
+                mapping.remap(MachineMonitorContent.SCREEN.get());
+            }
+        }
+        for (var mapping : event.getMappings(Registries.ITEM, MOD_ID)) {
+            if (mapping.getKey().equals(legacy)) {
+                mapping.remap(MachineMonitorContent.SCREEN_ITEM.get());
+            }
+        }
     }
 
     @SubscribeEvent

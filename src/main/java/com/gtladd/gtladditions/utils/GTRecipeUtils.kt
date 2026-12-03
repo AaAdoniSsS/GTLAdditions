@@ -9,6 +9,7 @@ import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper.matchRecipeInput
 import org.gtlcore.gtlcore.api.recipe.chance.LongChanceLogic
 import org.gtlcore.gtlcore.api.recipe.ingredient.LongIngredient
 import org.gtlcore.gtlcore.integration.monitor.MachineMonitorEntries
+import org.gtlcore.gtlcore.integration.monitor.MachineMonitorRuntime
 
 import com.gregtechceu.gtceu.api.capability.recipe.EURecipeCapability
 import com.gregtechceu.gtceu.api.capability.recipe.FluidRecipeCapability
@@ -18,6 +19,7 @@ import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine
 import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMachine
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic
 import com.gregtechceu.gtceu.api.recipe.GTRecipe
+import com.gregtechceu.gtceu.api.recipe.RecipeHelper
 import com.gregtechceu.gtceu.api.recipe.content.Content
 import com.gregtechceu.gtceu.api.recipe.content.ContentModifier
 import com.gregtechceu.gtceu.api.recipe.content.ContentModifier.multiplier
@@ -29,6 +31,7 @@ import com.lowdragmc.lowdraglib.side.fluid.FluidStack
 
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.tags.TagKey
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.crafting.Ingredient
@@ -68,6 +71,12 @@ object GTRecipeUtils {
         }
     }
 
+    private fun WorkableElectricMultiblockMachine.isMonitored(): Boolean {
+        val machine = self()
+        val level = machine.level
+        return level is ServerLevel && MachineMonitorRuntime.isTargeted(level, machine.pos)
+    }
+
     fun RecipeLogic.monitorInputsOf(): ListTag {
         val recipe = getLastRecipe() ?: return ListTag()
         if (recipe.data.contains(MachineMonitorEntries.BATCH_INPUTS)) {
@@ -82,6 +91,7 @@ object GTRecipeUtils {
         if (maxEUt <= 0) return null
         val il = ContentList()
         val fl = ContentList()
+        val captureMonitor = isMonitored()
         val monitorInputs = ListTag()
         val p = (this as ParallelMachine).maxParallel.toLong()
         var totalEu = 0.0
@@ -92,7 +102,7 @@ object GTRecipeUtils {
             if (testBefore.invoke(recipe as Any)) {
                 if (handleRecipeInput(this, recipe)) {
                     ctx?.deductRecipe(recipe)
-                    monitorInputs.addAll(MachineMonitorEntries.inputs(recipe))
+                    if (captureMonitor) MachineMonitorEntries.appendInputs(monitorInputs, recipe)
                     hasSubTickParallelized = hasSubTickParallelized ||
                         IGTRecipe.of(recipe).isSubTickParallelized
                     totalEu += recipe.duration * recipe.getEU.toDouble()
@@ -117,7 +127,7 @@ object GTRecipeUtils {
         val result = o.buildRawRecipe().markInternallyAggregated()
         IGTRecipe.of(result).isSubTickParallelized = hasSubTickParallelized
         if (batchSize > 1) IGTRecipe.of(result).batchSize = batchSize
-        result.data.put(MachineMonitorEntries.BATCH_INPUTS, MachineMonitorEntries.merge(monitorInputs))
+        if (captureMonitor) result.data.put(MachineMonitorEntries.BATCH_INPUTS, MachineMonitorEntries.merge(monitorInputs))
         return result
     }
 
@@ -127,6 +137,7 @@ object GTRecipeUtils {
         if (maxEUt <= 0) return null
         val il = ContentList()
         val fl = ContentList()
+        val captureMonitor = isMonitored()
         val monitorInputs = ListTag()
         var rp = (this as ParallelMachine).maxParallel.toLong() * maxThread
         var totalEu = 0.0
@@ -134,7 +145,7 @@ object GTRecipeUtils {
             val recipe = getRecipe.invoke(rp) ?: break
             if (handleRecipeInput(this, recipe)) {
                 ctx?.deductRecipe(recipe)
-                monitorInputs.addAll(MachineMonitorEntries.inputs(recipe))
+                if (captureMonitor) MachineMonitorEntries.appendInputs(monitorInputs, recipe)
                 rp -= recipe.longParallel
                 totalEu += recipe.duration * recipe.getEU.toDouble()
                 il.addAll(recipe.getOutputContents(ItemRecipeCapability.CAP))
@@ -152,7 +163,7 @@ object GTRecipeUtils {
         if (!il.isEmpty) o.output[ItemRecipeCapability.CAP] = il
         if (!fl.isEmpty) o.output[FluidRecipeCapability.CAP] = fl
         val result = o.buildRawRecipe().markInternallyAggregated()
-        result.data.put(MachineMonitorEntries.BATCH_INPUTS, MachineMonitorEntries.merge(monitorInputs))
+        if (captureMonitor) result.data.put(MachineMonitorEntries.BATCH_INPUTS, MachineMonitorEntries.merge(monitorInputs))
         return result
     }
 
@@ -194,6 +205,7 @@ object GTRecipeUtils {
         if (!testBefore.invoke((mp * maxThread - rp) as Any)) return null
         val il = ContentList()
         val fl = ContentList()
+        val captureMonitor = isMonitored()
         val monitorInputs = ListTag()
         var totalEu = .0
         for (recipe in recipeList) {
@@ -213,7 +225,7 @@ object GTRecipeUtils {
             }
             i++
             if (ok && c != null) {
-                monitorInputs.addAll(MachineMonitorEntries.inputs(c))
+                if (captureMonitor) MachineMonitorEntries.appendInputs(monitorInputs, c)
                 val red = modifyRecipe.invoke(c)
                 totalEu += c.getEU.toDouble() * c.duration * this.maintenance() * red.reduceEUt * red.reduceDuration
                 il.addAll(c.getOutputContents(ItemRecipeCapability.CAP))
@@ -228,7 +240,7 @@ object GTRecipeUtils {
         if (!il.isEmpty) o.output[ItemRecipeCapability.CAP] = il
         if (!fl.isEmpty) o.output[FluidRecipeCapability.CAP] = fl
         val result = o.buildRawRecipe().markInternallyAggregated()
-        result.data.put(MachineMonitorEntries.BATCH_INPUTS, MachineMonitorEntries.merge(monitorInputs))
+        if (captureMonitor) result.data.put(MachineMonitorEntries.BATCH_INPUTS, MachineMonitorEntries.merge(monitorInputs))
         return result
     }
 
@@ -358,7 +370,7 @@ object GTRecipeUtils {
 
     fun GTRecipe.setEU(eu: Long) = this.tickInputs.put(EURecipeCapability.CAP, ContentList.getEUtList(eu))
 
-    val GTRecipe.getEU: Long get() = (if (!tickInputs.isEmpty()) tickInputs[EURecipeCapability.CAP]!![0].content else tickOutputs[EURecipeCapability.CAP]!![0].content ?: 0) as Long
+    val GTRecipe.getEU: Long get() = RecipeHelper.getInputEUt(this)
 
     val GTRecipe.euTier: Int get() = (this as IGTRecipe).euTier
 

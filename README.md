@@ -17,13 +17,13 @@ This mod is developed based on the `GregTech Leisure`. On the basis of this Modp
 
 ## Requirement
 
-- GTLCore  `Version >= 1.2.3.3-fix4` [Github](https://github.com/GNSW/GTLCore)
+- GTLCore  `Version >= 1.2.3.3-fix5` [Github](https://github.com/GNSW/GTLCore)
 - Kotlin For Forge `Version >= 4.11.0` [Curseforge](https://www.curseforge.com/minecraft/mc-mods/kotlin-for-forge) [Modrinth](https://modrinth.com/mod/kotlin-for-forge)
 - Java `Version >= 21`
 
 ## Install
 
-First,Download `GregTech Leisure` [here](https://pan.quark.cn/s/d13f899cdab5#/list/share) or [here](https://drive.google.com/drive/folders/1Ga_w-TmDKNru0me1kAM_gXyedz_Ne4-x),and install it with your Minecraft Launcher
+First,Download `GregTech Leisure` [here](https://pan.quark.cn/s/d13f899cdab5#/list/share) or [here](https://www.curseforge.com/minecraft/modpacks/gregtech-leisure),and install it with your Minecraft Launcher
 
 Second delete `GTLCore` and install the newest one,you can find it in [here](https://github.com/GNSW/GTLCore), install `Kotlin For Forge` at the same time on [here](https://www.curseforge.com/minecraft/mc-mods/kotlin-for-forge) or [here](https://modrinth.com/mod/kotlin-for-forge)
 
@@ -98,4 +98,8 @@ In addition, there are also some defiled Part
 - The addition of brand-new SOC chips and wafers enables more efficient circuit production
 
 For further information, please consult the in-game GTLAdditions guide.
+
+## Third-Party Notices
+
+The cross-recipe thread engine under `integration/engine` originates from the GTLModular project and is distributed under the MIT License. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.
 

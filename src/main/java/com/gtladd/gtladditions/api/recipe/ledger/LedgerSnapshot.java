@@ -4,7 +4,6 @@ import org.gtlcore.gtlcore.api.capability.IMERecipeHandler;
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine;
 import org.gtlcore.gtlcore.api.machine.trait.MEPatternRecipeHandlePart;
 import org.gtlcore.gtlcore.api.machine.trait.RecipeHandlePart;
-import org.gtlcore.gtlcore.common.machine.multiblock.part.MEDualHatchStockPartMachine;
 import org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEPatternBufferPartMachineBase;
 import org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEPatternBufferProxyPartMachine;
 import org.gtlcore.gtlcore.mixin.gtm.ae.machine.MEHatchPartMachineAccessor;
@@ -13,7 +12,7 @@ import com.gregtechceu.gtceu.api.capability.recipe.FluidRecipeCapability;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability;
 import com.gregtechceu.gtceu.api.machine.trait.MachineTrait;
-import com.gregtechceu.gtceu.integration.ae2.machine.MEInputBusPartMachine;
+import com.gregtechceu.gtceu.integration.ae2.machine.MEBusPartMachine;
 import com.gregtechceu.gtceu.integration.ae2.machine.MEInputHatchPartMachine;
 
 import appeng.api.networking.IGrid;
@@ -342,11 +341,7 @@ final class LedgerSnapshot {
     static GridAccess findGridFor(Object handler) {
         if (!(handler instanceof MachineTrait trait)) return null;
         var part = trait.getMachine();
-        if (part instanceof MEDualHatchStockPartMachine dual) {
-            var grid = dual.getMainNode().getGrid();
-            return grid == null ? null : new GridAccess(grid, dual.getActionSource());
-        }
-        if (part instanceof MEInputBusPartMachine bus) {
+        if (part instanceof MEBusPartMachine bus) {
             var grid = bus.getMainNode().getGrid();
             return grid == null ? null : new GridAccess(grid, bus.getActionSource());
         }

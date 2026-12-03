@@ -7,6 +7,7 @@ import com.gtladd.gtladditions.api.ae2.IMEStorageNode;
 import com.gtladd.gtladditions.api.ae2.StorageFlatten;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -19,6 +20,16 @@ public class CompositeStorageMixin implements IMEStorageNode {
 
     @Shadow(remap = false)
     private Map<AEKeyType, MEStorage> storages;
+
+    @Unique
+    private StorageFlatten flatten;
+
+    @Override
+    public StorageFlatten flattenCache() {
+        var flatten = this.flatten;
+        if (flatten != null && flatten.isUpToDate()) return flatten;
+        return this.flatten = StorageFlatten.build(this);
+    }
 
     @Override
     public void collectChildStorages(Collection<MEStorage> out) {

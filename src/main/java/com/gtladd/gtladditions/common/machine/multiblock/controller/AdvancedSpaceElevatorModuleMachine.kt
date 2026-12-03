@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerLevel
 
 import com.gtladd.gtladditions.api.machine.MultipleRecipesMachine
 import com.gtladd.gtladditions.api.machine.logic.MultipleRecipesLogic
+import com.gtladd.gtladditions.api.machine.logic.ThreadedMultipleRecipesLogic
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.utils.ComponentUtil.toComponent
 import com.gtladd.gtladditions.utils.MathUtil.format
@@ -49,7 +50,14 @@ class AdvancedSpaceElevatorModuleMachine(holder: IMachineBlockEntity) :
         )
     }
 
-    override fun createRecipeLogic(vararg args: Any) = AdvancedSpaceElevatorModuleMachineRecipeLogic(this)
+    override fun createRecipeLogic(vararg args: Any) = object : ThreadedMultipleRecipesLogic(this, { AdvancedSpaceElevatorModuleMachineRecipeLogic(this) }) {
+        override fun acceptsCandidate(raw: GTRecipe): Boolean = acceptsTier() && super.acceptsCandidate(raw)
+    }
+
+    internal fun acceptsTier(): Boolean {
+        if (spaceElevatorTier < 1) getSpaceElevatorTier()
+        return spaceElevatorTier >= 1
+    }
 
     override fun getHost(): SpaceElevatorMachine? = host
 
@@ -231,7 +239,7 @@ class AdvancedSpaceElevatorModuleMachine(holder: IMachineBlockEntity) :
         } else {
             FastRecipeModify.ReduceResult(1.0, .8.pow(spaceElevatorTier - 1))
         }
-        getRecipeLogic().setReduction(multiplier.reduceEUt, multiplier.reduceDuration)
+        setReduction(multiplier.reduceEUt, multiplier.reduceDuration)
         return multiplier
     }
     override fun getMaxParallel(): Int = if (host is SpaceElevatorMKII) {

@@ -5,6 +5,7 @@ import org.gtlcore.gtlcore.api.machine.trait.IRecipeStatus
 import com.gregtechceu.gtceu.api.gui.fancy.TabsWidget
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity
 import com.gregtechceu.gtceu.api.machine.fancyconfigurator.CombinedDirectionalFancyConfigurator
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType
 import com.gregtechceu.gtceu.api.recipe.lookup.GTRecipeLookup
 
@@ -13,13 +14,18 @@ import net.minecraft.network.chat.Component
 import com.gtladd.gtladditions.api.machine.gui.GTLAddMachineModeFancyConfigurator
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
 import com.gtladd.gtladditions.api.machine.logic.MultipleRecipesLogic
+import com.gtladd.gtladditions.api.machine.logic.ThreadedMultipleRecipesLogic
 
 open class MultipleRecipesTypesMachine(holder: IMachineBlockEntity) :
     MultipleRecipesMachine(holder), IMultipleRecipeTypeMachine {
 
-    override fun createRecipeLogic(vararg args: Any) = MultiRecipesTypesLogic(this)
+    override fun createRecipeLogic(vararg args: Any): RecipeLogic = ThreadedMultipleRecipesLogic(this) {
+        object : MultiRecipesTypesLogic(this) {
+            override fun updateTickSubscription() {}
+        }
+    }
 
-    override fun getRecipeLogic() = super.getRecipeLogic() as MultiRecipesTypesLogic
+    override fun getRecipeType(): GTRecipeType = multiRecipeType
 
     override fun attachSideTabs(sideTabs: TabsWidget) {
         sideTabs.setMainTab(this)
@@ -42,7 +48,7 @@ open class MultipleRecipesTypesMachine(holder: IMachineBlockEntity) :
         this.definition.additionalDisplay.accept(this, textList)
     }
 
-    class MultiRecipesTypesLogic(private val typesMachine: MultipleRecipesTypesMachine) :
+    open class MultiRecipesTypesLogic(private val typesMachine: MultipleRecipesTypesMachine) :
         MultipleRecipesLogic(typesMachine) {
 
         override fun getLookup(): GTRecipeLookup = typesMachine.multiRecipeType.lookup

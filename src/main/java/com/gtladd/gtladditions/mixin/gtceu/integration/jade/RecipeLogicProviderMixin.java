@@ -2,6 +2,7 @@ package com.gtladd.gtladditions.mixin.gtceu.integration.jade;
 
 import org.gtlcore.gtlcore.api.machine.ISteamMachine;
 import org.gtlcore.gtlcore.utils.NumberUtils;
+import org.gtlcore.gtlcore.utils.TextUtil;
 
 import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.blockentity.MetaMachineBlockEntity;
@@ -21,6 +22,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 import com.gtladd.gtladditions.api.recipe.IWirelessGTRecipe;
+import com.gtladd.gtladditions.engine.IThreadBatchLogic;
 import com.gtladd.gtladditions.utils.MathUtil;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,8 +32,9 @@ import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.ITooltip;
 import snownee.jade.api.config.IPluginConfig;
 
+import java.util.Locale;
+
 import static net.minecraft.ChatFormatting.*;
-import static org.gtlcore.gtlcore.utils.TextUtil.GTL_CORE$VC;
 
 @Mixin(value = RecipeLogicProvider.class, priority = 1100)
 public abstract class RecipeLogicProviderMixin extends CapabilityBlockProvider<RecipeLogic> {
@@ -52,6 +55,25 @@ public abstract class RecipeLogicProviderMixin extends CapabilityBlockProvider<R
         }
     }
 
+    @Inject(method = "write(Lnet/minecraft/nbt/CompoundTag;Lcom/gregtechceu/gtceu/api/machine/trait/RecipeLogic;)V",
+            at = @At("TAIL"),
+            remap = false)
+    protected void gtladditions$sumConcurrentEUt(CompoundTag data, RecipeLogic capability, CallbackInfo ci) {
+        if (!(capability instanceof IThreadBatchLogic batchLogic)) {
+            return;
+        }
+        if (!batchLogic.usesThreadEngine()) {
+            return;
+        }
+        var recipeInfo = data.getCompound("Recipe");
+        if (recipeInfo.isEmpty()) {
+            return;
+        }
+        recipeInfo.putLong("EUt", batchLogic.deliveredEUt());
+        recipeInfo.putDouble("EUtExact", batchLogic.deliveredEUtDouble());
+        recipeInfo.putBoolean("isInput", true);
+    }
+
     @Override
     protected void addTooltip(CompoundTag capData, ITooltip tooltip, Player player, BlockAccessor block,
                               BlockEntity blockEntity, IPluginConfig config) {
@@ -63,20 +85,17 @@ public abstract class RecipeLogicProviderMixin extends CapabilityBlockProvider<R
                 var IO = recipeData.getBoolean("io");
                 var longEU = MathUtil.INSTANCE.getSafeToLong(EU);
                 if (longEU > 0) {
-                    long absEUt = Math.abs(longEU);
-                    var tier = GTUtil.getTierByVoltage(absEUt);
                     var text = Component.literal(NumberUtils.formatDouble(EU)).withStyle(RED)
                             .append(Component.literal(" EU/t").withStyle(RESET)
                                     .append(Component.literal(" (").withStyle(GREEN)
-                                            .append(Component.translatable("gtceu.top.electricity",
-                                                    MathUtil.INSTANCE.format(EU / GTValues.V[tier], 2), GTValues.VNF[tier])
-                                                    .withStyle(style -> style.withColor(GTL_CORE$VC[tier])))
+                                            .append(ampsText(Math.abs(EU)))
                                             .append(Component.literal(")").withStyle(GREEN))));
                     if (IO) tooltip.add(Component.translatable("gtceu.top.energy_consumption").append(" ").append(text));
                     else tooltip.add(Component.translatable("gtceu.top.energy_production").append(" ").append(text));
                 }
             } else if (!recipeInfo.isEmpty()) {
-                var EUt = recipeInfo.getLong("EUt");
+                double exactEUt = recipeInfo.getDouble("EUtExact");
+                var EUt = exactEUt > 0D ? (exactEUt >= (double) Long.MAX_VALUE ? Long.MAX_VALUE : (long) exactEUt) : recipeInfo.getLong("EUt");
                 var isInput = recipeInfo.getBoolean("isInput");
                 boolean isSteam = false;
                 if (EUt != 0) {
@@ -91,15 +110,11 @@ public abstract class RecipeLogicProviderMixin extends CapabilityBlockProvider<R
                     if (isSteam) text = Component.literal(FormattingUtil.formatNumbers(EUt) + " mB/t").withStyle(ChatFormatting.GREEN);
                     else {
                         long absEUt = Math.abs(EUt);
-                        var tier = GTUtil.getTierByVoltage(absEUt);
-                        text = Component.literal(NumberUtils.formatLong(absEUt)).withStyle(RED)
+                        MutableComponent amount = exactEUt > 0D ? Component.literal(NumberUtils.formatDouble(Math.abs(exactEUt))).withStyle(RED) : Component.literal(NumberUtils.formatLong(absEUt)).withStyle(RED);
+                        text = amount
                                 .append(Component.literal(" EU/t").withStyle(RESET)
                                         .append(Component.literal(" (").withStyle(GREEN)
-                                                .append(Component
-                                                        .translatable("gtceu.top.electricity",
-                                                                FormattingUtil.formatNumber2Places(absEUt / ((float) GTValues.V[tier])),
-                                                                GTValues.VNF[tier])
-                                                        .withStyle(style -> style.withColor(GTL_CORE$VC[tier])))
+                                                .append(ampsText(exactEUt > 0D ? exactEUt : (double) absEUt))
                                                 .append(Component.literal(")").withStyle(GREEN))));
                     }
                     if (isInput) {
@@ -120,5 +135,42 @@ public abstract class RecipeLogicProviderMixin extends CapabilityBlockProvider<R
             if (reasonComponent == null) return;
             tooltip.add(Component.translatable("gtceu.recipe.fail.reason", reasonComponent).withStyle(RED));
         }
+    }
+
+    private static MutableComponent ampsText(double absPower) {
+        double value = Math.abs(absPower);
+        if (value <= 0.0D) {
+            return Component.literal("");
+        }
+        int tier = value >= (double) GTValues.V[GTValues.MAX] ? GTValues.MAX : GTUtil.getTierByVoltage((long) value);
+        double voltage = GTValues.V[tier];
+        int extension = 0;
+        if (tier == GTValues.MAX) {
+            while (extension < 64 && value >= voltage * 4.0D) {
+                voltage *= 4.0D;
+                extension++;
+            }
+        }
+        MutableComponent text = Component.literal(formatAmps(value / voltage) + "A ").withStyle(ChatFormatting.RED);
+        if (extension > 0) {
+            text.append(Component.literal("M").withStyle(ChatFormatting.RED));
+            text.append(Component.literal("A").withStyle(ChatFormatting.BLUE));
+            text.append(Component.literal("X").withStyle(ChatFormatting.GREEN));
+            text.append(Component.literal("+" + extension).withStyle(ChatFormatting.RED));
+        } else {
+            text.append(Component.literal(GTValues.VN[tier]).withStyle(style -> style.withColor(TextUtil.GTL_CORE$VC[tier])));
+        }
+        return text;
+    }
+
+    private static String formatAmps(double amps) {
+        String text = String.format(Locale.ROOT, "%.2f", amps);
+        if (text.endsWith(".00")) {
+            return text.substring(0, text.length() - 3);
+        }
+        if (text.endsWith("0")) {
+            return text.substring(0, text.length() - 1);
+        }
+        return text;
     }
 }

@@ -23,10 +23,12 @@ public final class MEStockSyncCache {
                 long extracted = amounts.getValue(key);
                 if (extracted > 0L) {
                     slot.setStock(new GenericStack(key, extracted));
+                    notifySlotChanged(slot);
                     continue;
                 }
             }
             slot.setStock(null);
+            notifySlotChanged(slot);
         }
     }
 
@@ -54,6 +56,7 @@ public final class MEStockSyncCache {
             }
             if (!Objects.equals(slot.getStock(), stock)) {
                 slot.setStock(stock);
+                notifySlotChanged(slot);
                 changed = true;
             }
         }
@@ -71,6 +74,13 @@ public final class MEStockSyncCache {
 
     private static Object2LongHashMap<AEKey> amountsFor(IStorageService service) {
         return GridStockCache.getAmounts(service, KEYS, 5);
+    }
+
+    private static void notifySlotChanged(ExportOnlyAESlot slot) {
+        var callback = slot.getOnContentsChanged();
+        if (callback != null) {
+            callback.run();
+        }
     }
 
     private static void collectDualKeys(ExportOnlyAESlot[] itemSlots, ExportOnlyAESlot[] fluidSlots) {

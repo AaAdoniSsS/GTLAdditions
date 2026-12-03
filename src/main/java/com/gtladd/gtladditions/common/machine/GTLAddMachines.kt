@@ -246,7 +246,7 @@ object GTLAddMachines {
                     GTValues.VNF[UIV]
                 ),
                 Component.translatable("tooltip.gtladditions.cloud_data_machine.2", FormattingUtil.formatNumbers(536870912)),
-                Component.translatable("tooltip.gtladditions.cloud_data_machine.3", FormattingUtil.formatNumbers(2147483478)),
+                Component.translatable("tooltip.gtladditions.cloud_data_machine.3", FormattingUtil.formatNumbers(2147483478), FormattingUtil.formatNumbers(2147483478L / GTValues.V[11] / 20), GTValues.VNF[11]),
                 "tooltip.gtladditions.cloud_systems".toComponent
             )
             .langValue("Cloud Data Machine")

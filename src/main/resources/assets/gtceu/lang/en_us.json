@@ -62,6 +62,7 @@
   "gtceu.machine.multiple_recipe.gui.0": "Equally Divided Mode",
   "gtceu.machine.multiple_recipe.gui.1": "Extreme Mode",
   "gtceu.machine.multiple_recipe.gui.2": "GTLAdd Machine Mode",
+  "gtceu.machine.multiple_recipe.gui.3": "Concurrent Mode",
   "gtceu.machine.ore_hatch.gui.1": "Channel 1",
   "gtceu.machine.ore_hatch.gui.2": "Channel 2",
   "gtceu.machine.ore_hatch.gui.3": "Channel 3",

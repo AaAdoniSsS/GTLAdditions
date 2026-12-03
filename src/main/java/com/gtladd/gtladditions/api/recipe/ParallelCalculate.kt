@@ -85,7 +85,10 @@ object ParallelCalculate {
         val ingredientStacks = O2LHashMap(comparingAllButCount())
 
         when (val handle = machine.getActiveRecipeHandle(recipe)) {
-            is MEPatternRecipeHandlePart -> fastIterable(handle.getMEContent(ItemRecipeCapability.CAP, recipe)).forEach { (i, l) -> ingredientStacks.addTo(i, l) }
+            is MEPatternRecipeHandlePart -> {
+                fastIterable(handle.getMEContent(ItemRecipeCapability.CAP, recipe)).forEach { (i, l) -> ingredientStacks.addTo(i, l) }
+                machine.sharedRecipeHandlePart?.let { shared -> fastIterable(shared.getSelfContent(ItemRecipeCapability.CAP, confirmMEStock)).forEach { (i, l) -> ingredientStacks.addTo(i, l) } }
+            }
             is RecipeHandlePart -> fastIterable(handle.getSelfContent(ItemRecipeCapability.CAP, confirmMEStock)).forEach { (i, l) -> ingredientStacks.addTo(i, l) }
             else -> machine.sharedRecipeHandlePart?.let { fastIterable(it.getSelfContent(ItemRecipeCapability.CAP, confirmMEStock)).forEach { (i, l) -> ingredientStacks.addTo(i, l) } }
         }
@@ -108,7 +111,10 @@ object ParallelCalculate {
         val ingredientStacks = O2LHashMap(comparingAllButAmount())
 
         when (val handle = machine.getActiveRecipeHandle(recipe)) {
-            is MEPatternRecipeHandlePart -> fastIterable(handle.getMEContent(FluidRecipeCapability.CAP, recipe)).forEach { (f, l) -> ingredientStacks.addTo(f, l) }
+            is MEPatternRecipeHandlePart -> {
+                fastIterable(handle.getMEContent(FluidRecipeCapability.CAP, recipe)).forEach { (f, l) -> ingredientStacks.addTo(f, l) }
+                machine.sharedRecipeHandlePart?.let { shared -> fastIterable(shared.getContentWithShared(FluidRecipeCapability.CAP, confirmMEStock)).forEach { (f, l) -> ingredientStacks.addTo(f, l) } }
+            }
             is RecipeHandlePart -> fastIterable(
                 if (machine.isDistinct) {
                     handle.getSelfContent(FluidRecipeCapability.CAP, confirmMEStock)

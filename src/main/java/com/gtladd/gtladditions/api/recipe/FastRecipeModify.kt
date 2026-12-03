@@ -25,6 +25,8 @@ object FastRecipeModify {
     private val perfectOverClockFactor = OverClockFactor(.25, 4.0)
     private val noPerfectOverClockFactor = OverClockFactor(.5, 4.0)
 
+    private const val LOSSY_SUB_TICK_FACTOR = .5
+
     private val defaultReduceResult = ReduceResult(1.0, 1.0)
 
     fun rrfModify(machine: WorkableElectricMultiblockMachine, recipe: GTRecipe, maxEU: Double, isWireless: Boolean = false, machineParallel: Long, ocResult: OverClockFactor, mdRecipe: (GTRecipe) -> GTRecipe?): GTRecipe? {
@@ -65,7 +67,7 @@ object FastRecipeModify {
         return mr
     }
 
-    fun modify(machine: WorkableElectricMultiblockMachine, recipe: GTRecipe, machineParallel: Long, isSub: Boolean = true, ocResult: OverClockFactor, reResult: (GTRecipe) -> ReduceResult): GTRecipe? {
+    fun modify(machine: WorkableElectricMultiblockMachine, recipe: GTRecipe, machineParallel: Long, isSub: Boolean = true, ocResult: OverClockFactor, lossySubTick: Boolean = false, reResult: (GTRecipe) -> ReduceResult): GTRecipe? {
         val mov = machine.overclockVoltage
         if (mov <= 0) return null
         val red = reResult.invoke(recipe)
@@ -81,7 +83,7 @@ object FastRecipeModify {
         val stResult = if (ocAmount <= 0) {
             SubTickResult(peu.toDouble(), 1 maxToInt d, pr.actualParallel, peu.toDouble())
         } else {
-            subTickParallelOC(d, peu.toDouble(), ocAmount, mov, isSub, ocResult, pr)
+            subTickParallelOC(d, peu.toDouble(), ocAmount, mov, isSub, ocResult, pr, lossySubTick)
         }
 
         return useSubTickResult(machine, stResult, recipe, pr, false)
@@ -149,7 +151,7 @@ object FastRecipeModify {
         return recipe
     }
 
-    private fun subTickParallelOC(duration: Double, eut: Double, ocAmount: Int, maxVoltage: Long, isSub: Boolean, ocFactor: OverClockFactor, pResult: ParallelResult): SubTickResult {
+    private fun subTickParallelOC(duration: Double, eut: Double, ocAmount: Int, maxVoltage: Long, isSub: Boolean, ocFactor: OverClockFactor, pResult: ParallelResult, lossySubTick: Boolean = false): SubTickResult {
         var duration = duration
         var eut = eut
         var ocAmount = ocAmount
@@ -157,6 +159,7 @@ object FastRecipeModify {
         var minParallel = pResult.actualParallel.toDouble()
         var sp = false
         var vfPowParallel = 1.0
+        val subFactor = if (lossySubTick) LOSSY_SUB_TICK_FACTOR else ocFactor.durationFactor
 
         while (ocAmount-- > 0) {
             val pv = eut * ocFactor.voltageFactor
@@ -164,7 +167,7 @@ object FastRecipeModify {
 
             eut = pv
             if (sp) {
-                parallel = minParallel / ocFactor.durationFactor
+                parallel = minParallel / subFactor
                 if (parallel > pResult.maxParallel) break
                 minParallel = parallel
                 vfPowParallel *= ocFactor.voltageFactor
@@ -172,7 +175,7 @@ object FastRecipeModify {
                 val pd = duration * ocFactor.durationFactor
                 if (pd < 1.0) {
                     if (!isSub) break
-                    parallel = minParallel / ocFactor.durationFactor
+                    parallel = minParallel / subFactor
                     if (parallel > pResult.maxParallel) break
                     minParallel = parallel
                     vfPowParallel *= ocFactor.voltageFactor

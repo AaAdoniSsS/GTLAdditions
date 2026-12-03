@@ -1,6 +1,10 @@
 package com.gtladd.gtladditions.api.ae2;
 
+import org.gtlcore.gtlcore.integration.ae2.storagegraph.StorageGraphManager;
+import org.gtlcore.gtlcore.utils.NumberUtils;
+
 import appeng.api.stacks.AEKey;
+import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.MEStorage;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
@@ -9,6 +13,7 @@ import org.agrona.collections.Object2LongHashMap;
 import org.agrona.collections.ObjectHashSet;
 import org.jetbrains.annotations.Nullable;
 
+import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.List;
 
@@ -32,6 +37,11 @@ final class StorageTreeReader {
         if (keys.isEmpty()) return;
         this.out = out;
         for (var key : keys) out.put(key, 0L);
+        var counter = new KeyCounter();
+        if (StorageGraphManager.fillUniqueIfExact(root, counter, keys)) {
+            for (var key : keys) out.put(key, counter.get(key));
+            return;
+        }
         queue.clear();
         seenByKey.clear();
         activeLeafKeys = null;
@@ -79,7 +89,9 @@ final class StorageTreeReader {
             if (big != null) {
                 for (var key : keys) {
                     var value = big.get(key);
-                    if (value != null) accumulate(key, value.longValue());
+                    if (value != null) {
+                        accumulate(key, value instanceof BigInteger amount ? NumberUtils.getLongValue(amount) : value.longValue());
+                    }
                 }
                 return;
             }
@@ -93,7 +105,8 @@ final class StorageTreeReader {
             activeLeafKeys = null;
             return;
         }
-        var counter = storage.getAvailableStacks();
+        var counter = new KeyCounter();
+        storage.getAvailableStacks(counter);
         for (var key : keys) accumulate(key, counter.get(key));
     }
 

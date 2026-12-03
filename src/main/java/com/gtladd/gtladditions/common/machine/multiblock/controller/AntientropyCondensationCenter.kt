@@ -40,7 +40,7 @@ class AntientropyCondensationCenter(holder: IMachineBlockEntity) : MultipleRecip
         } else {
             super.modifyRecipe(recipe)
         }
-        getRecipeLogic().setReduction(multiplier.reduceEUt, multiplier.reduceDuration)
+        setReduction(multiplier.reduceEUt, multiplier.reduceDuration)
         return multiplier
     }
 
@@ -51,7 +51,7 @@ class AntientropyCondensationCenter(holder: IMachineBlockEntity) : MultipleRecip
                 val a = stack.count - 1
                 player.`kjs$setMainHandItem`(if (a == 0) ItemStack.EMPTY else ItemStack(CreateUltimateBattery, a))
                 this.isModify = true
-                getRecipeLogic().setReduction(0.5, 0.7)
+                setReduction(0.5, 0.7)
             }
         }
         return super.onUse(state, world, pos, player, hand, hit)

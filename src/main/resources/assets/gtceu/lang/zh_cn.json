@@ -62,6 +62,7 @@
   "gtceu.machine.multiple_recipe.gui.0": "均分模式",
   "gtceu.machine.multiple_recipe.gui.1": "极限模式",
   "gtceu.machine.multiple_recipe.gui.2": "GTLAdd机器模式",
+  "gtceu.machine.multiple_recipe.gui.3": "并发模式",
   "gtceu.machine.ore_hatch.gui.1": "频段 1",
   "gtceu.machine.ore_hatch.gui.2": "频段 2",
   "gtceu.machine.ore_hatch.gui.3": "频段 3",

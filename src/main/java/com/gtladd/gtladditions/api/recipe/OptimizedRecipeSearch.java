@@ -11,8 +11,6 @@ import com.gtladd.gtladditions.api.machine.IRecipeSearchProvider;
 import com.gtladd.gtladditions.api.recipe.ledger.PartLedger;
 import com.gtladd.gtladditions.api.recipe.ledger.RecipeSearchContext;
 import com.gtladd.gtladditions.api.recipe.lookup.IBranchAddition;
-import com.gtladd.gtladditions.mixin.gtlcore.machine.part.InternalSlotAccessor;
-import com.gtladd.gtladditions.mixin.gtlcore.machine.part.MEPatternBufferPartMachineBaseInvoker;
 import com.mojang.datafixers.util.Either;
 import it.unimi.dsi.fastutil.objects.*;
 import org.jetbrains.annotations.Nullable;
@@ -32,8 +30,7 @@ public final class OptimizedRecipeSearch {
             var machine = ctx.getPatternMachine(part);
             if (machine == null) continue;
             var cacheRecipe = machine.getMETrait().getSlot2RecipesCache();
-            for (var slot : ((MEPatternBufferPartMachineBaseInvoker) machine).getActiveSlots()) {
-                var index = ((InternalSlotAccessor) slot).getSlotIndex();
+            for (int index : part.getMERecipeHandlers()[0].getActiveSlots()) {
                 var recipes = cacheRecipe.get(index);
                 if (recipes == null) continue;
                 for (var recipe : recipes) {
@@ -76,17 +73,20 @@ public final class OptimizedRecipeSearch {
 
     public static List<GTRecipe> collectCandidates(WorkableElectricMultiblockMachine holder, Branch branch,
                                                    Predicate<GTRecipe> canHandle) {
+        return collectCandidates(holder, activeContext(holder), branch, canHandle);
+    }
+
+    public static List<GTRecipe> collectCandidates(WorkableElectricMultiblockMachine holder, RecipeSearchContext ctx,
+                                                   Branch branch, Predicate<GTRecipe> canHandle) {
         var result = new ObjectArrayList<GTRecipe>();
         if (!(holder instanceof IRecipeCapabilityMachine rcm)) return result;
-        var ctx = activeContext(holder);
         ctx.buildSnapshot();
         var seen = new ObjectOpenHashSet<GTRecipe>();
         for (var part : rcm.getMEPatternRecipeHandleParts()) {
             var machine = ctx.getPatternMachine(part);
             if (machine == null) continue;
             var cacheRecipe = machine.getMETrait().getSlot2RecipesCache();
-            for (var slot : ((MEPatternBufferPartMachineBaseInvoker) machine).getActiveSlots()) {
-                var index = ((InternalSlotAccessor) slot).getSlotIndex();
+            for (int index : part.getMERecipeHandlers()[0].getActiveSlots()) {
                 var recipes = cacheRecipe.get(index);
                 if (recipes == null) continue;
                 for (var recipe : recipes) {
@@ -107,6 +107,26 @@ public final class OptimizedRecipeSearch {
                 }
                 return null;
             });
+        }
+        return result;
+    }
+
+    public static List<GTRecipe> meCandidates(WorkableElectricMultiblockMachine holder, Predicate<GTRecipe> canHandle) {
+        List<GTRecipe> result = new ObjectArrayList<>();
+        if (!(holder instanceof IRecipeCapabilityMachine rcm)) return result;
+        var ctx = activeContext(holder);
+        var seen = new ObjectOpenHashSet<GTRecipe>();
+        for (var part : rcm.getMEPatternRecipeHandleParts()) {
+            var machine = ctx.getPatternMachine(part);
+            if (machine == null) continue;
+            var cacheRecipe = machine.getMETrait().getSlot2RecipesCache();
+            for (int index : part.getMERecipeHandlers()[0].getActiveSlots()) {
+                var recipes = cacheRecipe.get(index);
+                if (recipes == null) continue;
+                for (var recipe : recipes) {
+                    if (recipe != null && seen.add(recipe) && canHandle.test(recipe)) result.add(recipe);
+                }
+            }
         }
         return result;
     }
