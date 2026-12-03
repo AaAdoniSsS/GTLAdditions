@@ -4,6 +4,7 @@ import org.gtlcore.gtlcore.api.gui.ExtendLabelWidget
 
 import com.gregtechceu.gtceu.api.gui.fancy.IFancyConfigurator
 import com.gregtechceu.gtceu.api.gui.widget.IntInputWidget
+import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine
 
 import com.lowdragmc.lowdraglib.gui.texture.GuiTextureGroup
 import com.lowdragmc.lowdraglib.gui.texture.IGuiTexture
@@ -64,6 +65,7 @@ class GTLAddMultiRecipeMachineConfigurator(private val machine: IGTLAddMachine) 
         private val label = ExtendLabelWidget(28, 40, modeName(machine.addMode))
         private val button = ButtonWidget(4, 35, 20, 20, modeTexture(machine.addMode)) {
             machine.addMode = nextMode(machine.addMode)
+            (machine as? IRecipeLogicMachine)?.recipeLogic?.updateTickSubscription()
             refresh()
         }
 

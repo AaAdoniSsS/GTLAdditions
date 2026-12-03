@@ -19,7 +19,6 @@ import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine
 import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMachine
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic
 import com.gregtechceu.gtceu.api.recipe.GTRecipe
-import com.gregtechceu.gtceu.api.recipe.RecipeHelper
 import com.gregtechceu.gtceu.api.recipe.content.Content
 import com.gregtechceu.gtceu.api.recipe.content.ContentModifier
 import com.gregtechceu.gtceu.api.recipe.content.ContentModifier.multiplier
@@ -370,7 +369,7 @@ object GTRecipeUtils {
 
     fun GTRecipe.setEU(eu: Long) = this.tickInputs.put(EURecipeCapability.CAP, ContentList.getEUtList(eu))
 
-    val GTRecipe.getEU: Long get() = RecipeHelper.getInputEUt(this)
+    val GTRecipe.getEU: Long get() = (if (!tickInputs.isEmpty()) tickInputs[EURecipeCapability.CAP]!![0].content else tickOutputs[EURecipeCapability.CAP]!![0].content ?: 0) as Long
 
     val GTRecipe.euTier: Int get() = (this as IGTRecipe).euTier
 

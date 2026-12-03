@@ -34,8 +34,6 @@ open class ThreadedMultipleRecipesLogic(
         fallbackLogic?.setReduction(reduceEUt, reduceDuration)
     }
 
-    override fun crossTableScan(): Boolean = false
-
     override fun usesStandardParallel(): Boolean = false
 
     override fun prepareBatch(raw: GTRecipe): GTRecipe? = modifyRecipe(raw)

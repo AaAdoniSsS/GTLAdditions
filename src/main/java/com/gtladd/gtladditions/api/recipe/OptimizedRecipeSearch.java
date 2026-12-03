@@ -1,6 +1,7 @@
 package com.gtladd.gtladditions.api.recipe;
 
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine;
+import org.gtlcore.gtlcore.api.machine.trait.MEPatternRecipeHandlePart;
 
 import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMachine;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
@@ -82,22 +83,13 @@ public final class OptimizedRecipeSearch {
         if (!(holder instanceof IRecipeCapabilityMachine rcm)) return result;
         ctx.buildSnapshot();
         var seen = new ObjectOpenHashSet<GTRecipe>();
-        for (var part : rcm.getMEPatternRecipeHandleParts()) {
-            var machine = ctx.getPatternMachine(part);
-            if (machine == null) continue;
-            var cacheRecipe = machine.getMETrait().getSlot2RecipesCache();
-            for (int index : part.getMERecipeHandlers()[0].getActiveSlots()) {
-                var recipes = cacheRecipe.get(index);
-                if (recipes == null) continue;
-                for (var recipe : recipes) {
-                    if (canHandle.test(recipe) && ctx.tryPlan(recipe, 1, part, index) != null) {
-                        accept(ctx, recipe);
-                        result.add(recipe);
-                        seen.add(recipe);
-                    }
-                }
+        forEachMeRecipe(rcm, ctx, canHandle, (recipe, part, slot) -> {
+            if (ctx.tryPlan(recipe, 1, part, slot) != null) {
+                accept(ctx, recipe);
+                result.add(recipe);
+                seen.add(recipe);
             }
-        }
+        });
         for (var domain : ctx.getSearchDomains()) {
             var filter = leafFilter(ctx, canHandle, domain);
             dfs(domain, branch, recipe -> {
@@ -114,8 +106,15 @@ public final class OptimizedRecipeSearch {
     public static List<GTRecipe> meCandidates(WorkableElectricMultiblockMachine holder, Predicate<GTRecipe> canHandle) {
         List<GTRecipe> result = new ObjectArrayList<>();
         if (!(holder instanceof IRecipeCapabilityMachine rcm)) return result;
-        var ctx = activeContext(holder);
         var seen = new ObjectOpenHashSet<GTRecipe>();
+        forEachMeRecipe(rcm, activeContext(holder), canHandle, (recipe, part, slot) -> {
+            if (seen.add(recipe)) result.add(recipe);
+        });
+        return result;
+    }
+
+    private static void forEachMeRecipe(IRecipeCapabilityMachine rcm, RecipeSearchContext ctx,
+                                        Predicate<GTRecipe> canHandle, MeRecipeVisitor visitor) {
         for (var part : rcm.getMEPatternRecipeHandleParts()) {
             var machine = ctx.getPatternMachine(part);
             if (machine == null) continue;
@@ -124,11 +123,15 @@ public final class OptimizedRecipeSearch {
                 var recipes = cacheRecipe.get(index);
                 if (recipes == null) continue;
                 for (var recipe : recipes) {
-                    if (recipe != null && seen.add(recipe) && canHandle.test(recipe)) result.add(recipe);
+                    if (recipe != null && canHandle.test(recipe)) visitor.accept(recipe, part, index);
                 }
             }
         }
-        return result;
+    }
+
+    private interface MeRecipeVisitor {
+
+        void accept(GTRecipe recipe, MEPatternRecipeHandlePart part, int slot);
     }
 
     static RecipeSearchContext activeContext(WorkableElectricMultiblockMachine machine) {
