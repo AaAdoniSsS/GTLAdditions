@@ -51,7 +51,7 @@ item_ids:
   <ItemImage id="gtladditions:infinity_boule" scale="4" />
 </Row>
 
-* Before making these boules, you need a new compound <ItemLink id="gtladditions:gallium_oxide_dust" />
+* Before making these boules, you need a new compound <Color color="#55FFFF"><ItemLink id="gtladditions:gallium_oxide_dust" /></Color>
 * Use this compound, add **Boule** and corresponding dust, then process it in an Electric Blast Furnace with krypton to obtain the corresponding boule
 
 ### Wafer
@@ -69,7 +69,7 @@ item_ids:
 </Row>
 
 * Cut the boules obtained in the previous step in a cutter to get the corresponding wafers
-* **Special**, <ItemLink id="gtladditions:periodicium_wafer" /> can be used in the **Engraving Array** to make other wafers
+* **Special**, <Color color="#55FFFF"><ItemLink id="gtladditions:periodicium_wafer" /></Color> can be used in the **Engraving Array** to make other wafers
 
 
 ### Processed Wafer

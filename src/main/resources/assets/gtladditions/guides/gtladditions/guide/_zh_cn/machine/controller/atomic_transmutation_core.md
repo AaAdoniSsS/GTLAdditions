@@ -12,7 +12,7 @@ item_ids:
 
 <BlockImage id = "atomic_transmutation_core" scale = "8"/>
 
-* 需要安装 <ItemLink id="gtladditions:me_block_conservation" /> 来使用
+* 需要安装 <Color color="#55FFFF"><ItemLink id="gtladditions:me_block_conservation" /></Color> 来使用
 * 可以在机器的gui界面中放入(高速或极限)转换卡
 * 机器成型后会一直空转 ~~(不是bug而是特性)~~, 在每次工作结束后会转换**嬗变总线**内的方块
 * 耗能为机器当前电压等级对应功率

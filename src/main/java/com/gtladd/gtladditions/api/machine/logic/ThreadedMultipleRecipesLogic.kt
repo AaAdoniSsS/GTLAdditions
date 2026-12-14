@@ -7,6 +7,7 @@ import com.gregtechceu.gtceu.api.recipe.GTRecipeType
 import com.gtladd.gtladditions.api.machine.MultipleRecipesMachine
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.api.recipe.MultiGTRecipeType
+import com.gtladd.gtladditions.engine.BatchScheduler
 import com.gtladd.gtladditions.engine.MultiModeRecipeLogic
 
 open class ThreadedMultipleRecipesLogic(
@@ -57,5 +58,11 @@ open class ThreadedMultipleRecipesLogic(
             reResult = gtlAddMachine::modifyRecipe,
             lossySubTick = true
         )
+    }
+
+    override fun openThread(): BatchScheduler.Thread? {
+        // 并发引擎不经过 getMultipleRecipe/getOverclockRecipe，机器的准入判定（电路、额外消耗）要在这里补一次
+        if (!gtlAddMachine.testBefore(parallelBudget().toLong())) return null
+        return super.openThread()
     }
 }

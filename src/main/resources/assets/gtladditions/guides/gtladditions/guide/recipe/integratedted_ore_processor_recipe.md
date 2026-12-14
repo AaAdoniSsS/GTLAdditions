@@ -10,15 +10,15 @@ item_ids:
 
 # About Integrated Ore Processor Recipe
 
-<ItemLink id="gtceu:integrated_ore_processor" /> Recipe
+<Color color="#55FFFF"><ItemLink id="gtceu:integrated_ore_processor" /></Color> Recipe
 
 * ### No.1 Recipe
-> Circuit 24 recipe, input <ItemLink id="gtceu:jasper_ore" />, can directly get <ItemLink id="gtceu:raw_tengam_dust" /> \
+> Circuit 24 recipe, input <Color color="#55FFFF"><ItemLink id="gtceu:jasper_ore" /></Color>, can directly get <Color color="#55FFFF"><ItemLink id="gtceu:raw_tengam_dust" /></Color> \
 > Greatly simplifies the acquisition of raw tengam dust \
-> **But**: This recipe can only be run on <ItemLink id="gtceu:advanced_integrated_ore_processor" />!!!
+> **But**: This recipe can only be run on <Color color="#55FFFF"><ItemLink id="gtceu:advanced_integrated_ore_processor" /></Color>!!!
 
 * ### No.2 Recipe
-> Circuit 8 and Circuit 9 recipes, input <ItemLink id="gtceu:cooperite_ore" />, <ItemLink id="gtceu:chalcocite_ore" />, <ItemLink id="gtceu:bornite_ore" />, <ItemLink id="gtceu:tetrahedrite_ore" />  \
+> Circuit 8 and Circuit 9 recipes, input <Color color="#55FFFF"><ItemLink id="gtceu:cooperite_ore" /></Color>, <Color color="#55FFFF"><ItemLink id="gtceu:chalcocite_ore" /></Color>, <Color color="#55FFFF"><ItemLink id="gtceu:bornite_ore" /></Color>, <Color color="#55FFFF"><ItemLink id="gtceu:tetrahedrite_ore" /></Color>  \
 > Can directly get corresponding purified ores (products obtained through macerator and ore washer) \
 > Slightly simplifies the platinum processing line \
 > ~~Raw ores can also be used to get corresponding products~~ \

@@ -9,6 +9,7 @@ import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic
 import com.gregtechceu.gtceu.api.recipe.GTRecipe
 
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced
 import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted
 import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder
 
@@ -35,6 +36,7 @@ open class MultipleRecipesMachine(holder: IMachineBlockEntity) :
     }
 
     @Persisted
+    @DescSynced
     private var limitDuration = ConfigHolder.INSTANCE.limitDuration
 
     @Persisted

@@ -51,7 +51,7 @@ item_ids:
   <ItemImage id="gtladditions:infinity_boule" scale="4" />
 </Row>
 
-* 在制作这些单晶硅之前, 你需要一种新的化合物 <ItemLink id="gtladditions:gallium_oxide_dust" /> 
+* 在制作这些单晶硅之前, 你需要一种新的化合物 <Color color="#55FFFF"><ItemLink id="gtladditions:gallium_oxide_dust" /></Color> 
 * 使用这个化合物, 再加入**单晶硅**和对应的粉, 通入氪在电力高炉中处理便可以得到对应的单晶硅
 
 
@@ -70,7 +70,7 @@ item_ids:
 </Row>
 
 * 将上一步获得的单晶硅放入切割机中切割后便可得到对应的晶圆
-* **特别的**, <ItemLink id="gtladditions:periodicium_wafer" /> 可以在**激光蚀刻机**中用于制作其他晶圆
+* **特别的**, <Color color="#55FFFF"><ItemLink id="gtladditions:periodicium_wafer" /></Color> 可以在**激光蚀刻机**中用于制作其他晶圆
 
 
 ### 处理后的晶圆

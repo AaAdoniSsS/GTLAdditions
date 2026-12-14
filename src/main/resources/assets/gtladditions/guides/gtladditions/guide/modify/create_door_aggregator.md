@@ -16,12 +16,12 @@ item_ids:
     <BlockImage id = "gtceu:create_aggregation" scale = "4" />
 </Row>
 
-* Can be converted by installing <ItemLink id="gtladditions:me_block_conservation" />
+* Can be converted by installing <Color color="#55FFFF"><ItemLink id="gtladditions:me_block_conservation" /></Color>
 * Select Circuit 24 in the input bus to run the conversion
 * Only **Ultimate Conversation Card** can be placed in the Machine, which provides parallel bonus. The Machine won't work without it
 * Door of Creation: 65536 parallel; Creative Aggregator: 8192 parallel
-* Hold <ItemLink id="gtceu:creative_data_access_hatch" /> and Right-click the **Transmutation Bus** to install for normal operation
-* Other usage methods of the **Transmutation Bus** are similar to <ItemLink id="gtladditions:atomic_transmutation_core" />
+* Hold <Color color="#55FFFF"><ItemLink id="gtceu:creative_data_access_hatch" /></Color> and Right-click the **Transmutation Bus** to install for normal operation
+* Other usage methods of the **Transmutation Bus** are similar to <Color color="#55FFFF"><ItemLink id="gtladditions:atomic_transmutation_core" /></Color>
 * Select circuit 1 in the input bus for vanilla mode
 
 ### Door of Creation Recipe

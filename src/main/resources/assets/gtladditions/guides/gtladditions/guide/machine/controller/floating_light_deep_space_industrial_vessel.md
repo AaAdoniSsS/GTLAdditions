@@ -31,6 +31,6 @@ item_ids:
 
 * The five highly integrated industrial modules on board The Floating Light Deep Space Industrial Vessel are capable of processing recipes with exceptional efficiency
 * For every level above UIV, the module’s energy consumption and processing time are multiplied by 0.9
-* By default, the system boots up using programming circuit 1. After programming circuit 2 is loaded, an additional input of <FluidLink id="gtceu:raw_star_matter_plasma" /> increases the number of threads in the module to 256, with a consumption rate of 1B/s.
+* By default, the system boots up using programming circuit 1. After programming circuit 2 is loaded, an additional input of <Color color="#55FFFF"><FluidLink id="gtceu:raw_star_matter_plasma" /></Color> increases the number of threads in the module to 256, with a consumption rate of 1B/s.
 * Features [Multi Recipe Types](../multi_type.md), eliminating the need to frequently switch recipe types
 

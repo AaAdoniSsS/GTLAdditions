@@ -31,6 +31,6 @@ item_ids:
 
 * 浮光号深空工业舰下辖的五种高度集成化的工业模块能以极其高效的方式处理配方
 * 本体电压每高于UIV一级模块的耗能与耗时均乘以0.9
-* 默认输入1号编程电路开机，输入2号编程电路后额外输入<FluidLink id="gtceu:raw_star_matter_plasma" />将模块的线程数增加至256，消耗量为1B/s
+* 默认输入1号编程电路开机，输入2号编程电路后额外输入<Color color="#55FFFF"><FluidLink id="gtceu:raw_star_matter_plasma" /></Color>将模块的线程数增加至256，消耗量为1B/s
 * 拥有[复合配方类型](../multi_type.md), 不需要频繁地切换配方类型
 

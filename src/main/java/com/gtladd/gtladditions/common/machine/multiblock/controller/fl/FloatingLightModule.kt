@@ -62,6 +62,8 @@ abstract class FloatingLightModule(holder: IMachineBlockEntity) :
     private var hostPosition: BlockPos? = null
     private var host: FloatingLightController? = null
 
+    override fun getFieldHolder() = MANAGED_FIELD_HOLDER
+
     override fun modifyRecipe(recipe: GTRecipe): ReduceResult {
         val modify = (host?.tier ?: 0) - GTValues.UIV
         val multiplier = if (modify > 0) {

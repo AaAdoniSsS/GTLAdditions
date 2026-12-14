@@ -45,7 +45,7 @@ item_ids:
 ---
 
 # 更多流体相关配方
->在GTLAdditions中，为钌铱合金添加了<FluidLink id="gtladditions:molten_ruridit" />和<FluidLink id="gtladditions:liquid_ruridit" />，以及一系列相关配方
+>在GTLAdditions中，为钌铱合金添加了<Color color="#55FFFF"><FluidLink id="gtladditions:molten_ruridit" /></Color>和<Color color="#55FFFF"><FluidLink id="gtladditions:liquid_ruridit" /></Color>，以及一系列相关配方
 
 <Row>
 <Recipe id="gtladditions:alloy_blast_smelter/ruridit" />

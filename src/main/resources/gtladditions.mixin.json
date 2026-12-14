@@ -70,6 +70,7 @@
     "gtlcore.integration.jade.BatchProcessingProviderMixin",
     "gtlcore.integration.jade.RecipeMultiplierProviderMixin",
     "gtlcore.integration.monitor.MachineMonitorDataMixin",
+    "gtlcore.item.StructureWriteBehaviorMixin",
     "gtlcore.machine.AdvancedInfiniteDrillLogicMixin",
     "gtlcore.machine.AdvancedInfiniteDrillMachineMixin",
     "gtlcore.machine.ComputationProviderMachineMixin",

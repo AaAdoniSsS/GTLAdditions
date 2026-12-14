@@ -33,7 +33,7 @@ The default number of threads for most GTLAdditions machines is 128 (where appli
 > Opening a new thread requires a full set of inputs; when they are missing only new threads stop opening, and running threads are unaffected \
 > ~~The delay looks ugly, but it is the inevitable result of linear stacking~~
 
-* You can select the default mode in the mod configuration. The initial default mode is the **Equally Divided Mode**.
+* You can select the default mode in the mod configuration. The initial default mode is the **Equally Divided Mode**. All three modes prioritize processing materials from the **ME Pattern Buffer**.
 
 #### **Limit Duration Configuration for Recipe**
 

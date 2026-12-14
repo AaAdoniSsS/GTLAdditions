@@ -22,9 +22,9 @@ item_ids:
 > 高级：132,000,000,000,000,000 EU\
 > 终极：1,570,000,000,000,000,000 EU
 * 线圈等级影响消耗的流体种类和一个周期内的消耗量以及发电量
-> 泰坦钢至精金：<FluidLink id="gtceu:rhenium" /> 73,728mB，<FluidLink id="gtceu:ice" /> 8KB，<ItemLink id="kubejs:space_drone_mk2" /> 2x10^(-4)个 \
-> 超能硅岩-塔兰至星辉：<FluidLink id="gtceu:promethium" /> 36,864mB，<FluidLink id="gtceu:liquid_helium" /> 4KB，<ItemLink id="kubejs:space_drone_mk4" /> 1x10^(-4)个 \
-> 无尽至永恒：<FluidLink id="gtceu:crystalmatrix" /> 9,216mB，<FluidLink id="kubejs:gelid_cryotheum" /> 1KB，<ItemLink id="kubejs:space_drone_mk6" /> 2.5x10^(-5)个 \
+> 泰坦钢至精金：<Color color="#55FFFF"><FluidLink id="gtceu:rhenium" /></Color> 73,728mB，<Color color="#55FFFF"><FluidLink id="gtceu:ice" /></Color> 8KB，<Color color="#55FFFF"><ItemLink id="kubejs:space_drone_mk2" /></Color> 2x10^(-4)个 \
+> 超能硅岩-塔兰至星辉：<Color color="#55FFFF"><FluidLink id="gtceu:promethium" /></Color> 36,864mB，<Color color="#55FFFF"><FluidLink id="gtceu:liquid_helium" /></Color> 4KB，<Color color="#55FFFF"><ItemLink id="kubejs:space_drone_mk4" /></Color> 1x10^(-4)个 \
+> 无尽至永恒：<Color color="#55FFFF"><FluidLink id="gtceu:crystalmatrix" /></Color> 9,216mB，<Color color="#55FFFF"><FluidLink id="kubejs:gelid_cryotheum" /></Color> 1KB，<Color color="#55FFFF"><ItemLink id="kubejs:space_drone_mk6" /></Color> 2.5x10^(-5)个 \
 > 
 > | 线圈种类    | 瞬时(A MAX)   | 放电(A MAX) |
 > |---------|-------------|-----------|
@@ -35,8 +35,8 @@ item_ids:
 > | 无尽      | 8,388,608   | 4,096     |
 > | 海珀珍     | 67,108,864  | 32,768    |
 > | 永恒      | 268,435,456 | 131,072   |
-* 通过手持<ItemLink id="gtmthings:creative_laser_hatch"/>右键塞入一个到机器中, 开启特殊超频模式
+* 通过手持<Color color="#55FFFF"><ItemLink id="gtmthings:creative_laser_hatch"/></Color>右键塞入一个到机器中, 开启特殊超频模式
 > 工作周期缩短至1s，所有能量均直接输出至无线电网且最大单次输出电流提升到64A MAX+16，无视线圈等级和内部缓存
 * 此时的材料消耗量和种类为
-> <FluidLink id="gtceu:miracle" /> 10mB，<ItemLink id="kubejs:hyperdimensional_drone" /> 1x10^(-6)个
+> <Color color="#55FFFF"><FluidLink id="gtceu:miracle" /></Color> 10mB，<Color color="#55FFFF"><ItemLink id="kubejs:hyperdimensional_drone" /></Color> 1x10^(-6)个
 * **注意**: 若将主机拆除后特殊超频模式会重置且不会返还创造模式激光靶仓

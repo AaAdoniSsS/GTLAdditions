@@ -10,8 +10,9 @@ import com.gtladd.gtladditions.api.ae2.MEStockSyncCache;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
-@Mixin(value = MEStockingBusPartMachine.class, priority = 800)
+@Mixin(value = MEStockingBusPartMachine.class, priority = 2000)
 public abstract class MEStockingBusPartMachineMixin extends MEInputBusPartMachine implements IModifiableSyncOffset {
 
     @Shadow(remap = false)
@@ -19,6 +20,22 @@ public abstract class MEStockingBusPartMachineMixin extends MEInputBusPartMachin
 
     @Shadow(remap = false)
     protected abstract void refreshList();
+
+    /** Position never changes for a placed part, so the phase is computed once. */
+    @Unique
+    private boolean gtladd$syncPhaseReady;
+
+    @Unique
+    private long gtladd$syncPhaseCache;
+
+    @Unique
+    private long gtladd$syncPhase() {
+        if (!gtladd$syncPhaseReady) {
+            gtladd$syncPhaseCache = Integer.toUnsignedLong(this.getPos().hashCode());
+            gtladd$syncPhaseReady = true;
+        }
+        return gtladd$syncPhaseCache;
+    }
 
     public MEStockingBusPartMachineMixin(IMachineBlockEntity holder, Object... args) {
         super(holder, args);
@@ -30,14 +47,14 @@ public abstract class MEStockingBusPartMachineMixin extends MEInputBusPartMachin
      */
     @Overwrite(remap = false)
     public void autoIO() {
-        if (this.isWorkingEnabled()) {
-            if (this.getOffsetTimer() % (this.getOffset() == 0 ? 100L : this.getOffset()) == 0L) {
-                if (this.autoPull) this.refreshList();
-                else if (this.updateMEStatus()) {
-                    this.syncME();
-                    this.updateInventorySubscription();
-                }
-            }
+        if (!this.isWorkingEnabled()) return;
+        long interval = this.getOffset() == 0 ? 100L : this.getOffset();
+        long phase = this.gtladd$syncPhase();
+        if ((this.getOffsetTimer() + phase) % interval != 0L) return;
+        if (this.autoPull) this.refreshList();
+        else if (this.updateMEStatus()) {
+            this.syncME();
+            this.updateInventorySubscription();
         }
     }
 

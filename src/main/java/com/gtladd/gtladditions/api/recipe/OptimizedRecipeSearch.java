@@ -2,6 +2,7 @@ package com.gtladd.gtladditions.api.recipe;
 
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine;
 import org.gtlcore.gtlcore.api.machine.trait.MEPatternRecipeHandlePart;
+import org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MERecipePatternBufferPartMachine;
 
 import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMachine;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
@@ -17,8 +18,12 @@ import it.unimi.dsi.fastutil.objects.*;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public final class OptimizedRecipeSearch {
@@ -47,7 +52,11 @@ public final class OptimizedRecipeSearch {
             accept(ctx, hit);
             return hit;
         }
-        return searchNoCache(holder, branch, canHandle);
+        var found = searchNoCache(holder, branch, canHandle);
+        if (found != null) {
+            return found;
+        }
+        return findUnifiedRecipe(rcm, ctx, canHandle);
     }
 
     @Nullable
@@ -82,35 +91,70 @@ public final class OptimizedRecipeSearch {
         var result = new ObjectArrayList<GTRecipe>();
         if (!(holder instanceof IRecipeCapabilityMachine rcm)) return result;
         ctx.buildSnapshot();
-        var seen = new ObjectOpenHashSet<GTRecipe>();
+        var seen = new ObjectOpenHashSet<String>();
         forEachMeRecipe(rcm, ctx, canHandle, (recipe, part, slot) -> {
+            var key = UnifiedPatternRecipes.key(recipe);
+            if (seen.contains(key)) return;
             if (ctx.tryPlan(recipe, 1, part, slot) != null) {
                 accept(ctx, recipe);
                 result.add(recipe);
-                seen.add(recipe);
+                seen.add(key);
             }
         });
         for (var domain : ctx.getSearchDomains()) {
             var filter = leafFilter(ctx, canHandle, domain);
             dfs(domain, branch, recipe -> {
-                if (seen.add(recipe) && filter.test(recipe)) {
+                if (seen.add(UnifiedPatternRecipes.key(recipe)) && filter.test(recipe)) {
                     accept(ctx, recipe);
                     result.add(recipe);
                 }
                 return null;
             });
         }
+        forEachUnifiedRecipe(rcm, ctx, canHandle, recipe -> {
+            if (!seen.add(UnifiedPatternRecipes.key(recipe))) return;
+            if (ctx.tryPlanDynamic(recipe, 1) != null) {
+                accept(ctx, recipe);
+                result.add(recipe);
+            }
+        });
         return result;
     }
 
     public static List<GTRecipe> meCandidates(WorkableElectricMultiblockMachine holder, Predicate<GTRecipe> canHandle) {
         List<GTRecipe> result = new ObjectArrayList<>();
         if (!(holder instanceof IRecipeCapabilityMachine rcm)) return result;
-        var seen = new ObjectOpenHashSet<GTRecipe>();
+        var seen = new ObjectOpenHashSet<String>();
         forEachMeRecipe(rcm, activeContext(holder), canHandle, (recipe, part, slot) -> {
-            if (seen.add(recipe)) result.add(recipe);
+            if (seen.add(UnifiedPatternRecipes.key(recipe))) result.add(recipe);
         });
         return result;
+    }
+
+    private static void forEachUnifiedRecipe(IRecipeCapabilityMachine rcm, RecipeSearchContext ctx,
+                                             Predicate<GTRecipe> canHandle, Consumer<GTRecipe> visitor) {
+        Set<MERecipePatternBufferPartMachine> visited = Collections.newSetFromMap(
+                new IdentityHashMap<MERecipePatternBufferPartMachine, Boolean>());
+        for (var part : rcm.getMEPatternRecipeHandleParts()) {
+            var machine = ctx.getPatternMachine(part);
+            if (!(machine instanceof MERecipePatternBufferPartMachine auto) || !visited.add(auto)) continue;
+            for (var recipe : UnifiedPatternRecipes.publishedRecipes(auto)) {
+                if (canHandle.test(recipe)) visitor.accept(recipe);
+            }
+        }
+    }
+
+    @Nullable
+    private static GTRecipe findUnifiedRecipe(IRecipeCapabilityMachine rcm, RecipeSearchContext ctx,
+                                              Predicate<GTRecipe> canHandle) {
+        GTRecipe[] hit = new GTRecipe[1];
+        forEachUnifiedRecipe(rcm, ctx, canHandle, recipe -> {
+            if (hit[0] == null && ctx.tryPlanDynamic(recipe, 1) != null) {
+                accept(ctx, recipe);
+                hit[0] = recipe;
+            }
+        });
+        return hit[0];
     }
 
     private static void forEachMeRecipe(IRecipeCapabilityMachine rcm, RecipeSearchContext ctx,

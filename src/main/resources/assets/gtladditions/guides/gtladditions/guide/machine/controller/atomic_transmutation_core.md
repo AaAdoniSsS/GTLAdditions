@@ -12,7 +12,7 @@ item_ids:
 
 <BlockImage id = "atomic_transmutation_core" scale = "8"/>
 
-* Requires <ItemLink id="gtladditions:me_block_conservation" /> to be installed to use
+* Requires <Color color="#55FFFF"><ItemLink id="gtladditions:me_block_conservation" /></Color> to be installed to use
 * Can insert (Fast or Ultimate) Conversion cards in the machine's GUI
 * The machine will idle continuously after formation ~~(not a bug but a feature)~~, converting blocks in the **transmutation bus** after each work cycle
 * Energy consumption corresponds to the power of the machine's current voltage tier

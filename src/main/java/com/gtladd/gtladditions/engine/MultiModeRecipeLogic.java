@@ -22,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import com.gtladd.gtladditions.api.machine.IRecipeSearchProvider;
 import com.gtladd.gtladditions.api.machine.IThreadedRecipeMachine;
 import com.gtladd.gtladditions.api.recipe.OptimizedRecipeSearch;
+import com.gtladd.gtladditions.api.recipe.UnifiedPatternRecipes;
 import com.gtladd.gtladditions.api.recipe.ledger.RecipeSearchContext;
 import com.gtladd.gtladditions.engine.BatchScheduler.Thread;
 import com.gtladd.gtladditions.engine.BatchScheduler.TickCache;
@@ -477,61 +478,34 @@ public class MultiModeRecipeLogic extends MultipleRecipesLogic implements IThrea
     }
 
     private List<GTRecipe> collectMeCandidates(GTRecipeType type) {
-        ObjectSet<GTRecipe> set = new ObjectOpenHashSet<>();
+        Map<String, GTRecipe> recipes = new LinkedHashMap<>();
         if (machine.self() instanceof IMultiController controller) {
             for (GTRecipe recipe : expandedRecipes(controller)) {
-                addCandidate(set, recipe, type);
+                addCandidate(recipes, recipe, type);
             }
         }
-        return new ArrayList<>(set);
+        return new ArrayList<>(recipes.values());
     }
 
-    protected void addCandidate(ObjectSet<GTRecipe> set, GTRecipe recipe, GTRecipeType type) {
+    protected void addCandidate(Map<String, GTRecipe> recipes, GTRecipe recipe, GTRecipeType type) {
         if (recipe != null && !recipe.isFuel() && acceptsType(recipe, type)) {
-            set.add(recipe);
+            recipes.putIfAbsent(UnifiedPatternRecipes.key(recipe), recipe);
         }
     }
 
-    private record PatternCache(long revision, List<GTRecipe> recipes) {}
-
-    // 按方块 + 配置版本缓存；自动样板总成 403 条时不能每 tick 重扫
-    private static final Map<MERecipePatternBufferPartMachine, PatternCache> PATTERN_CACHE = new WeakHashMap<>();
-
     private static List<GTRecipe> expandedRecipes(IMultiController controller) {
-        // 统合样板总成按控制器配方类型自动展开，结果不一定写进普通样板槽缓存，这里单独补一路
         if (controller == null || !controller.isFormed()) {
             return List.of();
         }
         List<GTRecipe> out = new ArrayList<>();
-        try {
-            for (IMultiPart part : controller.getParts()) {
-                if (!(part instanceof MERecipePatternBufferPartMachine auto)) {
-                    continue;
-                }
+        for (IMultiPart part : controller.getParts()) {
+            if (part instanceof MERecipePatternBufferPartMachine auto) {
                 try {
-                    long revision = auto.getConfigurationRevision();
-                    PatternCache cached = PATTERN_CACHE.get(auto);
-                    if (cached != null && cached.revision() == revision) {
-                        out.addAll(cached.recipes());
-                        continue;
-                    }
-                    List<GTRecipe> recipes = new ArrayList<>();
-                    var patterns = auto.searchRecipes("", Set.of());
-                    if (patterns != null) {
-                        for (var pattern : patterns) {
-                            if (pattern != null && pattern.recipe() != null) {
-                                recipes.add(pattern.recipe());
-                            }
-                        }
-                    }
-                    PATTERN_CACHE.put(auto, new PatternCache(revision, List.copyOf(recipes)));
-                    out.addAll(recipes);
+                    out.addAll(UnifiedPatternRecipes.publishedRecipes(auto));
                 } catch (Throwable ignored) {
                     // 单个部件读取失败不影响其它部件
                 }
             }
-        } catch (Throwable ignored) {
-            return out;
         }
         return out;
     }

@@ -33,6 +33,22 @@ public abstract class TagFilterMEStockBusPartMachineMixin extends MEInputBusPart
     @Unique
     private String lastTagBlack = "";
 
+    /** Position never changes for a placed part, so the phase is computed once. */
+    @Unique
+    private boolean gtladd$syncPhaseReady;
+
+    @Unique
+    private long gtladd$syncPhaseCache;
+
+    @Unique
+    private long gtladd$syncPhase() {
+        if (!gtladd$syncPhaseReady) {
+            gtladd$syncPhaseCache = Integer.toUnsignedLong(this.getPos().hashCode());
+            gtladd$syncPhaseReady = true;
+        }
+        return gtladd$syncPhaseCache;
+    }
+
     public TagFilterMEStockBusPartMachineMixin(IMachineBlockEntity holder, Object... args) {
         super(holder, args);
     }
@@ -44,7 +60,8 @@ public abstract class TagFilterMEStockBusPartMachineMixin extends MEInputBusPart
     @Overwrite(remap = false)
     public void autoIO() {
         super.autoIO();
-        if (this.getOffsetTimer() % 50L == 0L) this.refreshList();
+        long phase = this.gtladd$syncPhase();
+        if ((this.getOffsetTimer() + phase) % 50L == 0L) this.refreshList();
     }
 
     @Redirect(method = "refreshList",

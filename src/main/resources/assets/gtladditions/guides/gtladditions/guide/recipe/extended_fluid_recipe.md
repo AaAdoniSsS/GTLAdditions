@@ -45,7 +45,7 @@ item_ids:
 ---
 
 # Extended Fluids Recipe
->In GTLAdditions, <FluidLink id="gtladditions:molten_ruridit" />and<FluidLink id="gtladditions:liquid_ruridit" />have been added for Ruridit, along with a series of related formulations
+>In GTLAdditions, <Color color="#55FFFF"><FluidLink id="gtladditions:molten_ruridit" /></Color>and<Color color="#55FFFF"><FluidLink id="gtladditions:liquid_ruridit" /></Color>have been added for Ruridit, along with a series of related formulations
 
 <Row>
 <Recipe id="gtladditions:alloy_blast_smelter/ruridit" />

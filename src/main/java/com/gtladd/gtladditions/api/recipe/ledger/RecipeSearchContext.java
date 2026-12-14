@@ -316,6 +316,21 @@ public final class RecipeSearchContext {
     }
 
     @Nullable
+    public ConsumePlan tryPlanDynamic(GTRecipe recipe, long parallel) {
+        if (stale) return null;
+        buildSnapshot();
+        ensureLedger();
+        for (var domain : snapshot.searchDomains()) {
+            if (domain.isEmpty()) continue;
+            var supply = domain.getFirst().owner;
+            if (supply == null) continue;
+            var plan = tryPlanOn(recipe, parallel, supply);
+            if (plan != null) return plan;
+        }
+        return null;
+    }
+
+    @Nullable
     public MEPatternBufferPartMachineBase getPatternMachine(MEPatternRecipeHandlePart part) {
         return LedgerSnapshot.findPatternBuffer(part);
     }

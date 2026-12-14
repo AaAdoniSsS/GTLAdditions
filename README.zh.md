@@ -17,7 +17,7 @@
 
 ## 前置需求
 
-- GTLCore  `版本 >= 1.2.3.3-fix5` [Github](https://github.com/GNSW/GTLCore)
+- GTLCore  `版本 >= 1.2.3.4` [Github](https://github.com/GNSW/GTLCore)
 - Kotlin For Forge `版本 >= 4.11.0` [Curseforge](https://www.curseforge.com/minecraft/mc-mods/kotlin-for-forge) [Modrinth](https://modrinth.com/mod/kotlin-for-forge)
 - Java `版本 >= 21`
 

@@ -16,12 +16,14 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 
+import com.gtladd.gtladditions.api.recipe.UnifiedPatternRecipes;
 import com.mojang.datafixers.util.Pair;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -295,15 +297,26 @@ public final class BatchScheduler {
 
     private GTRecipe findForType(GTRecipeType type, @Nullable RecipeCharge charge, int parallelBudget) {
         diag.startTableScan();
-        List<GTRecipe> candidates = owner.domainCandidates(type);
-        if (candidates.isEmpty()) {
-            candidates = owner.meCachedCandidates(type);
-        }
+        // 统合样板总成的派生配方只在 meCachedCandidates 里，整表有候选时也不能跳过它。
+        List<GTRecipe> candidates = mergeCandidates(owner.meCachedCandidates(type), owner.domainCandidates(type));
         if (candidates.isEmpty()) {
             diag.reject("候选=0（查表没命中：物品/流体/电路是否齐全）", null, null);
             return null;
         }
         return scanCandidates(type, candidates, charge, parallelBudget);
+    }
+
+    private static List<GTRecipe> mergeCandidates(List<GTRecipe> meCandidates, List<GTRecipe> domainCandidates) {
+        if (meCandidates.isEmpty()) return domainCandidates;
+        if (domainCandidates.isEmpty()) return meCandidates;
+        var seen = new HashSet<String>();
+        var merged = new ArrayList<GTRecipe>(meCandidates.size() + domainCandidates.size());
+        for (var list : List.of(meCandidates, domainCandidates)) {
+            for (GTRecipe recipe : list) {
+                if (recipe != null && seen.add(UnifiedPatternRecipes.key(recipe))) merged.add(recipe);
+            }
+        }
+        return merged;
     }
 
     @Nullable
