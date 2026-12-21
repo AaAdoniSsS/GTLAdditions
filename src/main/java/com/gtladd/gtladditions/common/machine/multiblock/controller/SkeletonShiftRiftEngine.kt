@@ -1,5 +1,6 @@
 package com.gtladd.gtladditions.common.machine.multiblock.controller
 
+import org.gtlcore.gtlcore.api.machine.multiblock.IParallelInfo
 import org.gtlcore.gtlcore.api.recipe.RecipeMultiplierTracker
 import org.gtlcore.gtlcore.common.data.GTLRecipeTypes.DECAY_HASTENER_RECIPES
 
@@ -39,6 +40,7 @@ class SkeletonShiftRiftEngine(holder: IMachineBlockEntity) :
         super.onStructureFormed()
         this.coilType = multiblockState.matchContext.get("CoilType")
         this.casingTier = multiblockState.matchContext.get("SCTier")
+        (this as IParallelInfo).updateTheoreticalParallel(parallel().toLong())
     }
 
     override fun onStructureInvalid() {

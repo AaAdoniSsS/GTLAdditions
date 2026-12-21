@@ -19,7 +19,7 @@ import com.gtladd.gtladditions.api.machine.MultipleRecipesTypesMachine
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify.ReduceResult
 import com.gtladd.gtladditions.common.machine.multiblock.controller.fl.FloatingLightPosHelper.calculatePossibleHostPositions
 import com.gtladd.gtladditions.utils.ComponentUtil.toComponent
-import com.gtladd.gtladditions.utils.ModuleConnectionTicker
+import com.gtladd.gtladditions.utils.ModuleConnectionLifecycle
 
 import kotlin.math.pow
 
@@ -34,20 +34,17 @@ abstract class FloatingLightModule(holder: IMachineBlockEntity) :
 
     override fun onStructureFormed() {
         super.onStructureFormed()
-        if (!findAndConnectToHost()) removeFromHost(this.host)
-        ModuleConnectionTicker.attach(this, this)
+        ModuleConnectionLifecycle.connect(this)
     }
 
     override fun onStructureInvalid() {
         super.onStructureInvalid()
-        removeFromHost(this.host)
-        ModuleConnectionTicker.stop(this)
+        ModuleConnectionLifecycle.disconnect(this)
     }
 
     override fun onPartUnload() {
         super.onPartUnload()
-        removeFromHost(this.host)
-        ModuleConnectionTicker.stop(this)
+        ModuleConnectionLifecycle.disconnect(this)
     }
 
     override fun onConnected(host: FloatingLightController) {
@@ -97,7 +94,7 @@ abstract class FloatingLightModule(holder: IMachineBlockEntity) :
         }
     }
 
-    override fun onMachineRemoved() = removeFromHost(this.host)
+    override fun onMachineRemoved() = ModuleConnectionLifecycle.disconnect(this)
 
     override fun getHostPosition() = this.hostPosition
 

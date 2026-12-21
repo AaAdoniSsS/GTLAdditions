@@ -1,7 +1,9 @@
 package com.gtladd.gtladditions.common.machine.multiblock.controller
 
 import org.gtlcore.gtlcore.api.data.tag.GTLTagPrefix.nanoswarm
+import org.gtlcore.gtlcore.api.machine.multiblock.IParallelInfo
 import org.gtlcore.gtlcore.api.pattern.util.IValueContainer
+import org.gtlcore.gtlcore.api.recipe.IGTRecipe
 import org.gtlcore.gtlcore.api.recipe.IParallelLogic
 import org.gtlcore.gtlcore.common.data.GTLMaterials.*
 import org.gtlcore.gtlcore.common.machine.multiblock.electric.TierCasingMachine
@@ -94,6 +96,7 @@ open class TaixuTurbidArray(holder: IMachineBlockEntity) : TierCasingMachine(hol
         (context.getOrCreate("SpeedPipeValue") { IValueContainer.noop() }.getValue() as Int).let { this.height = it - 2 }
         this.frameA = 8.0 * (2.pow(this.casingTier) - 1) * sqrt(this.tier + 1)
         this.frameB = 3.8 * 1.3.pow(coil.indexOf(this.coilType.coilTemperature) + 1) * (this.coilType.coilTemperature.toDouble() / 36000.0).pow(0.7)
+        (this as IParallelInfo).updateTheoreticalParallel(getMaxParallel().toLong())
     }
 
     override fun onStructureInvalid() {
@@ -105,6 +108,7 @@ open class TaixuTurbidArray(holder: IMachineBlockEntity) : TierCasingMachine(hol
     }
 
     override fun fullModifyRecipe(recipe: GTRecipe, params: OCParams, result: OCResult): GTRecipe? {
+        (this as IParallelInfo).updateTheoreticalParallel(getMaxParallel().toLong())
         val maxParallel = ParallelCalculate.getMaxParallel(this, recipe, getMaxParallel().toLong())
         if (maxParallel <= 0) return null
         val fluidList = ContentList(2)
@@ -117,6 +121,7 @@ open class TaixuTurbidArray(holder: IMachineBlockEntity) : TierCasingMachine(hol
         if (!fluidList.isEmpty) recipe.outputs[FluidRecipeCapability.CAP] = fluidList
         val minParallel = IParallelLogic.getMinParallel(this, recipe, maxParallel)
         val copy = recipe.copy(this, (maxParallel minToLong minParallel), if (machineStorage.getStackInSlot(0).`is`(CREATE)) 20 else 100)
+        (copy as IGTRecipe).theoreticalParallels = getMaxParallel().toLong()
         copy.setEU(524288L * GTValues.V[tier])
         return copy
     }

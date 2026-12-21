@@ -1,6 +1,5 @@
 package com.gtladd.gtladditions.common.machine.multiblock.controller
 
-import org.gtlcore.gtlcore.api.machine.ISuspendableMachine
 import org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeStatus
@@ -42,6 +41,7 @@ import com.gtladd.gtladditions.api.machine.IMultipleRecipeTypeMachine
 import com.gtladd.gtladditions.api.machine.IRecipeSearchProvider
 import com.gtladd.gtladditions.api.machine.IThreadMachine
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
+import com.gtladd.gtladditions.api.machine.logic.finishRecipeAndContinue
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.api.recipe.OptimizedRecipeSearch
 import com.gtladd.gtladditions.api.recipe.ledger.RecipeSearchContext
@@ -157,6 +157,8 @@ open class TimeSpaceDistorter(holder: IMachineBlockEntity) :
     override fun getMaxParallel(): Int = GTLRecipeModifiers.getHatchParallel(this)
 
     override fun getThreads(): Int = if (isMultiple) 16 else 0
+
+    override fun getTheoreticalParallel(): Long = getMaxParallel().toLong() * getThreads().coerceAtLeast(1)
 
     class TimeSpaceDistorterRecipeLogic(val tsdMachine: TimeSpaceDistorter) :
         RecipeLogic(tsdMachine),
@@ -279,14 +281,7 @@ open class TimeSpaceDistorter(holder: IMachineBlockEntity) :
         }
 
         override fun onRecipeFinish() {
-            lastRecipe?.let { RecipeRunnerHelper.handleRecipeOutput(tsdMachine, it) }
-            this.recipeList.clear()
-            if (tsdMachine is ISuspendableMachine) {
-                val ism = tsdMachine as ISuspendableMachine
-                if (ism.`gtlcore$isSuspendAfterFinish`()) {
-                    this.status = Status.SUSPEND
-                    ism.`gtlcore$setSuspendAfterFinish`(false)
-                } else {
+            if (finishRecipeAndContinue(afterOutput = { recipeList.clear() }) {
                     var continued = false
                     tsdMachine.withSearchContext { ctx ->
                         if (tsdMachine.isMultiple) {
@@ -300,12 +295,13 @@ open class TimeSpaceDistorter(holder: IMachineBlockEntity) :
                             continued = findAndSetupSingle(ctx, reuseLast = lastOriginRecipe != null)
                         }
                     }
-                    if (continued) return
-                    this.status = Status.IDLE
+                    continued
                 }
+            ) {
+                return
             }
-            this.progress = 0
-            this.duration = 0
+            progress = 0
+            duration = 0
         }
 
         override fun saveCustomPersistedData(tag: CompoundTag, forDrop: Boolean) {

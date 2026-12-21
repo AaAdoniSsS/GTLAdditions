@@ -26,7 +26,7 @@ import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.utils.ComponentUtil.toComponent
 import com.gtladd.gtladditions.utils.MathUtil.format
 import com.gtladd.gtladditions.utils.MathUtil.pow
-import com.gtladd.gtladditions.utils.ModuleConnectionTicker
+import com.gtladd.gtladditions.utils.ModuleConnectionLifecycle
 
 import kotlin.math.pow
 
@@ -82,6 +82,12 @@ class AdvancedSpaceElevatorModuleMachine(holder: IMachineBlockEntity) :
         if (recipeLogic.isWorkingEnabled) {
             recipeLogic.status = RecipeLogic.Status.IDLE
         }
+    }
+
+    override fun onDisconnected() {
+        super.onDisconnected()
+        spaceElevatorTier = 0
+        moduleTier = 0
     }
 
     override fun getHostScanPositions(): Array<out BlockPos> {
@@ -186,26 +192,20 @@ class AdvancedSpaceElevatorModuleMachine(holder: IMachineBlockEntity) :
 
     override fun onStructureFormed() {
         super.onStructureFormed()
-        if (!findAndConnectToHost()) removeFromHost(this.host)
-        ModuleConnectionTicker.attach(this, this)
+        ModuleConnectionLifecycle.connect(this)
     }
 
     override fun onStructureInvalid() {
         super.onStructureInvalid()
-        removeFromHost(this.host)
-        ModuleConnectionTicker.stop(this)
+        ModuleConnectionLifecycle.disconnect(this)
     }
 
     override fun onPartUnload() {
         super.onPartUnload()
-        removeFromHost(this.host)
-        ModuleConnectionTicker.stop(this)
+        ModuleConnectionLifecycle.disconnect(this)
     }
 
-    override fun onMachineRemoved() {
-        removeFromHost(this.host)
-        ModuleConnectionTicker.stop(this)
-    }
+    override fun onMachineRemoved() = ModuleConnectionLifecycle.disconnect(this)
 
     override fun onWorking(): Boolean {
         val value = super.onWorking()

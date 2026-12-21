@@ -96,6 +96,7 @@ object GTRecipeUtils {
         var totalEu = 0.0
         var hasSubTickParallelized = false
         var batchSize = 1
+        var actualParallels = 0L
         for (index in 1..maxThread) {
             val recipe = getRecipe.invoke(p) ?: break
             if (testBefore.invoke(recipe as Any)) {
@@ -104,6 +105,7 @@ object GTRecipeUtils {
                     if (captureMonitor) MachineMonitorEntries.appendInputs(monitorInputs, recipe)
                     hasSubTickParallelized = hasSubTickParallelized ||
                         IGTRecipe.of(recipe).isSubTickParallelized
+                    actualParallels += IGTRecipe.of(recipe).realParallels
                     totalEu += recipe.duration * recipe.getEU.toDouble()
                     recipe.getOutputContents(ItemRecipeCapability.CAP)?.let { il.addAll(it) }
                     recipe.getOutputContents(FluidRecipeCapability.CAP)?.let { fl.addAll(it) }
@@ -127,6 +129,7 @@ object GTRecipeUtils {
         IGTRecipe.of(result).isSubTickParallelized = hasSubTickParallelized
         if (batchSize > 1) IGTRecipe.of(result).batchSize = batchSize
         if (captureMonitor) result.data.put(MachineMonitorEntries.BATCH_INPUTS, MachineMonitorEntries.merge(monitorInputs))
+        result.markActualParallel(actualParallels)
         return result
     }
 
@@ -140,11 +143,13 @@ object GTRecipeUtils {
         val monitorInputs = ListTag()
         var rp = (this as ParallelMachine).maxParallel.toLong() * maxThread
         var totalEu = 0.0
+        var actualParallels = 0L
         while (rp > 0) {
             val recipe = getRecipe.invoke(rp) ?: break
             if (handleRecipeInput(this, recipe)) {
                 ctx?.deductRecipe(recipe)
                 if (captureMonitor) MachineMonitorEntries.appendInputs(monitorInputs, recipe)
+                actualParallels += recipe.longParallel
                 rp -= recipe.longParallel
                 totalEu += recipe.duration * recipe.getEU.toDouble()
                 il.addAll(recipe.getOutputContents(ItemRecipeCapability.CAP))
@@ -163,6 +168,7 @@ object GTRecipeUtils {
         if (!fl.isEmpty) o.output[FluidRecipeCapability.CAP] = fl
         val result = o.buildRawRecipe().markInternallyAggregated()
         if (captureMonitor) result.data.put(MachineMonitorEntries.BATCH_INPUTS, MachineMonitorEntries.merge(monitorInputs))
+        result.markActualParallel(actualParallels)
         return result
     }
 
@@ -207,6 +213,7 @@ object GTRecipeUtils {
         val captureMonitor = isMonitored()
         val monitorInputs = ListTag()
         var totalEu = .0
+        var actualParallels = 0L
         for (recipe in recipeList) {
             val par = if (pa[i] > 1) pa[i] else 1
             var ok = false
@@ -225,6 +232,7 @@ object GTRecipeUtils {
             i++
             if (ok && c != null) {
                 if (captureMonitor) MachineMonitorEntries.appendInputs(monitorInputs, c)
+                actualParallels += IGTRecipe.of(c).realParallels
                 val red = modifyRecipe.invoke(c)
                 totalEu += c.getEU.toDouble() * c.duration * this.maintenance() * red.reduceEUt * red.reduceDuration
                 il.addAll(c.getOutputContents(ItemRecipeCapability.CAP))
@@ -240,6 +248,7 @@ object GTRecipeUtils {
         if (!fl.isEmpty) o.output[FluidRecipeCapability.CAP] = fl
         val result = o.buildRawRecipe().markInternallyAggregated()
         if (captureMonitor) result.data.put(MachineMonitorEntries.BATCH_INPUTS, MachineMonitorEntries.merge(monitorInputs))
+        result.markActualParallel(actualParallels)
         return result
     }
 
@@ -321,6 +330,11 @@ object GTRecipeUtils {
 
     private fun GTRecipe.markInternallyAggregated(): GTRecipe = apply {
         (this as IGTRecipe).isBatchProcessed = true
+    }
+
+    fun GTRecipe.markActualParallel(actual: Long): GTRecipe = apply {
+        this.data = this.data.copy()
+        this.data.putLong(org.gtlcore.gtlcore.common.machine.trait.MultipleRecipesLogic.ACTUAL_PARALLELS_KEY, actual)
     }
 
     private fun copyContentChances(holder: IRecipeLogicMachine, recipe: GTRecipe, parallel: Long): MutableMap<RecipeCapability<*>, MutableList<Content>> {

@@ -2,6 +2,7 @@ package com.gtladd.gtladditions.common.data
 
 import org.gtlcore.gtlcore.common.data.GTLMaterials
 import org.gtlcore.gtlcore.common.data.GTLRecipeTypes.*
+import org.gtlcore.gtlcore.utils.Registries
 
 import com.gregtechceu.gtceu.api.capability.recipe.FluidRecipeCapability.CAP
 import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability
@@ -10,9 +11,13 @@ import com.gregtechceu.gtceu.api.data.tag.TagUtil
 import com.gregtechceu.gtceu.api.fluids.store.FluidStorageKeys
 import com.gregtechceu.gtceu.api.recipe.content.Content
 import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient
+import com.gregtechceu.gtceu.api.recipe.ingredient.IntProviderIngredient
+import com.gregtechceu.gtceu.api.recipe.ingredient.SizedIngredient
 import com.gregtechceu.gtceu.common.data.GCyMRecipeTypes
 import com.gregtechceu.gtceu.common.data.GTMaterials.Helium
 import com.gregtechceu.gtceu.common.data.GTRecipeTypes.VACUUM_RECIPES
+import com.gregtechceu.gtceu.core.mixins.IngredientAccessor
+import com.gregtechceu.gtceu.core.mixins.ItemValueAccessor
 import com.gregtechceu.gtceu.data.recipe.builder.GTRecipeBuilder
 
 import com.lowdragmc.lowdraglib.utils.LocalizationUtils
@@ -89,8 +94,8 @@ object RecipesModify {
             builder.id(recipeBuilder.id.withSuffix("_1"))
             builder.input.forEach { (t, u) ->
                 if (t == ItemRecipeCapability.CAP) {
-                    u.forEach {
-                        val item = (it.content as Ingredient).`kjs$getFirst`().item
+                    u.forEach itemLoop@{
+                        val item = fixedItem(it) ?: return@itemLoop
                         when (item) {
                             in cellSet -> it.slotName = "c"
                             in itemSet -> it.slotName = "i"
@@ -101,8 +106,9 @@ object RecipesModify {
             builder.output.forEach { (t, u) ->
                 if (t == ItemRecipeCapability.CAP) {
                     val a = ObjectArrayList<ObjectIntPair<Item>>()
-                    u.forEach {
-                        when (val item = (it.content as Ingredient).`kjs$getFirst`().item) {
+                    u.forEach itemLoop@{
+                        val item = fixedItem(it) ?: return@itemLoop
+                        when (item) {
                             in cellSet -> it.slotName = "c"
                             in itemSet -> it.slotName = "i"
                             else -> a.add(ObjectIntPair.of(item, it.amount(t).safeToInt))
@@ -128,8 +134,8 @@ object RecipesModify {
             builder.id(recipeBuilder.id.withSuffix("_2"))
             builder.input.forEach { (t, u) ->
                 if (t == ItemRecipeCapability.CAP) {
-                    u.forEach {
-                        val item = (it.content as Ingredient).`kjs$getFirst`().item
+                    u.forEach itemLoop@{
+                        val item = fixedItem(it) ?: return@itemLoop
                         when (item) {
                             in cellSet -> it.slotName = "c"
                             in itemSet -> it.slotName = "i"
@@ -140,8 +146,9 @@ object RecipesModify {
             builder.output.forEach { (t, u) ->
                 if (t == ItemRecipeCapability.CAP) {
                     val a = ObjectArrayList<ObjectIntPair<Item>>()
-                    u.forEach {
-                        when (val item = (it.content as Ingredient).`kjs$getFirst`().item) {
+                    u.forEach itemLoop@{
+                        val item = fixedItem(it) ?: return@itemLoop
+                        when (item) {
                             in cellSet -> it.slotName = "c"
                             in itemSet -> it.slotName = "i"
                             else -> a.add(ObjectIntPair.of(item, it.amount(t).safeToInt))
@@ -184,8 +191,8 @@ object RecipesModify {
                         cl.addMaxChanceContent(t.content)
                     } else {
                         if (c == ItemRecipeCapability.CAP) {
-                            val item = (t.content as Ingredient).`kjs$getFirst`()
-                            if (item.`kjs$getId`().contains("nanoswarm")) {
+                            val item = fixedItem(t)
+                            if (item != null && Registries.getItemId(item).contains("nanoswarm")) {
                                 cl.addNoCustomContent(t.content)
                             } else {
                                 cl.addChanceIngredient(t.content as Ingredient, t.chance, t.maxChance * 10)
@@ -207,5 +214,21 @@ object RecipesModify {
             }
         }
         return Pair(ci, co)
+    }
+
+    private fun fixedItem(content: Content): Item? {
+        var ingredient = ItemRecipeCapability.CAP.of(content.content)
+        while (ingredient.javaClass != Ingredient::class.java) {
+            ingredient = when (ingredient) {
+                is SizedIngredient -> ingredient.inner
+                is IntProviderIngredient -> ingredient.inner
+                else -> return null
+            }
+        }
+
+        // Recipe builders can run before this world's tags are bound.
+        return (ingredient as IngredientAccessor).values.firstNotNullOfOrNull { value ->
+            if (value is ItemValueAccessor) value.item.item else null
+        }
     }
 }

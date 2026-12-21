@@ -55,6 +55,7 @@
     "gtceu.common.machine.part.MEStockingHatchPartMachineMixin",
     "gtceu.integration.GTRecipeWidgetMixin",
     "gtceu.integration.jade.MachineModeProviderMixin",
+    "gtceu.integration.jade.ParallelProviderMixin",
     "gtceu.integration.jade.WorkableBlockProviderMixin",
     "gtceu.integration.jade.RecipeLogicProviderMixin",
     "gtceu.integration.jade.RecipeOutputProviderMixin",

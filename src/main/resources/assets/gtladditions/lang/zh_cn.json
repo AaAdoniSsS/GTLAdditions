@@ -17,7 +17,6 @@
   "block.gtladditions.draconic_collapse_core": "龙怒坍缩核心",
   "block.gtladditions.floating_light_deep_space_industrial_vessel": "浮光号深空工业舰",
   "block.gtladditions.floating_light_deep_space_industrial_vessel_module_1": "星垣重塑核心",
-  "block.gtladditions.group_repeat_test": "组重复试验机",
   "block.gtladditions.floating_light_deep_space_industrial_vessel_module_2": "凝元剥离核心",
   "block.gtladditions.floating_light_deep_space_industrial_vessel_module_3": "相态衍炼核心",
   "block.gtladditions.floating_light_deep_space_industrial_vessel_module_4": "玄枢精缔核心",
@@ -180,6 +179,7 @@
   "gtladditions.monitor.view.outputs": "配方输出",
   "gtladditions.monitor.view.empty": "当前没有在跑的批次",
   "gtladditions.monitor.screen.title": "并发监控",
+  "gtladditions.gui.machine_mode.tooltip": "切换当前机器模式",
   "block.gtladditions.suprachronal_assembly_resonatic_circuit_assembly_module": "超时空装配线磁共振电路组装模块",
   "gtceu.circle_resonatic_assemble": "磁共振电路组装"
 }

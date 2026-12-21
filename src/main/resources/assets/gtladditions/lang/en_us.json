@@ -16,7 +16,6 @@
   "block.gtladditions.dimensionally_transcendent_chemical_plant": "Dimensionally Transcendent Chemical Plant",
   "block.gtladditions.draconic_collapse_core": "Draconic Collapse Core",
   "block.gtladditions.floating_light_deep_space_industrial_vessel": "Floating Light Deep Space Industrial Vessel",
-  "block.gtladditions.group_repeat_test": "Group Repeat Test Machine",
   "block.gtladditions.floating_light_deep_space_industrial_vessel_module_1": "Core of the Stellar Realm",
   "block.gtladditions.floating_light_deep_space_industrial_vessel_module_2": "Core of the Extracting Essence",
   "block.gtladditions.floating_light_deep_space_industrial_vessel_module_3": "Core of the Evolution of States",
@@ -180,6 +179,7 @@
   "gtladditions.monitor.view.outputs": "Outputs",
   "gtladditions.monitor.view.empty": "No running batches",
   "gtladditions.monitor.screen.title": "Concurrent Monitor",
+  "gtladditions.gui.machine_mode.tooltip": "Change active Machine Mode",
   "block.gtladditions.suprachronal_assembly_resonatic_circuit_assembly_module": "Suprachronal Assembly Line Resonatic Circuit Assembly Module",
   "gtceu.circle_resonatic_assemble": "Resonatic Circuit Assembly"
 }

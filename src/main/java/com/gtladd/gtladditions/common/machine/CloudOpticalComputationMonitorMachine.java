@@ -20,7 +20,6 @@ import com.lowdragmc.lowdraglib.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib.gui.texture.ItemStackTexture;
 import com.lowdragmc.lowdraglib.gui.texture.ResourceTexture;
 import com.lowdragmc.lowdraglib.gui.texture.TextTexture;
-import com.lowdragmc.lowdraglib.gui.util.ClickData;
 import com.lowdragmc.lowdraglib.gui.widget.ButtonWidget;
 import com.lowdragmc.lowdraglib.gui.widget.ComponentPanelWidget;
 import com.lowdragmc.lowdraglib.gui.widget.DraggableScrollableWidgetGroup;
@@ -401,28 +400,28 @@ public final class CloudOpticalComputationMonitorMachine extends MetaMachine imp
             this.label.setClientSideWidget();
             this.button = new ButtonWidget(210, 2, 56, 14,
                     new TextTexture(Component.translatable("gui.gtladditions.cloud_monitor.highlight").getString(), 16777045),
-                    cd -> locations.forEach(l -> ClientCloudHighlighter.highlight(l.pos(), l.dim()))) {
+                    null) {
 
                 @Override
                 @OnlyIn(Dist.CLIENT)
                 public boolean mouseClicked(double mouseX, double mouseY, int button) {
                     if (isMouseOverElement(mouseX, mouseY)) {
-                        if (onPressCallback != null) {
-                            onPressCallback.accept(new ClickData());
-                            var mc = Minecraft.getInstance();
-                            var player = gui.entityPlayer;
-                            if (mc.level != null && player != null) {
-                                if (mc.screen != null) mc.setScreen(null);
-                                if (kind == Kind.UN_BIND) {
-                                    sendLocationMessages(player, locations);
-                                } else if (!locations.isEmpty() && !locations.getFirst().dim().isEmpty()) {
-                                    var loc = locations.getFirst();
-                                    if (loc.dim().equals(mc.level.dimension().location().toString())) {
-                                        player.lookAt(EntityAnchorArgument.Anchor.EYES,
-                                                new Vec3(loc.pos().getX() + 0.5, loc.pos().getY() + 0.5, loc.pos().getZ() + 0.5));
-                                    } else {
-                                        sendLocationMessages(player, List.of(loc));
-                                    }
+                        for (Location loc : locations) {
+                            ClientCloudHighlighter.highlight(loc.pos(), loc.dim());
+                        }
+                        var mc = Minecraft.getInstance();
+                        var player = gui.entityPlayer;
+                        if (mc.level != null && player != null) {
+                            if (mc.screen != null) mc.setScreen(null);
+                            if (kind == Kind.UN_BIND) {
+                                sendLocationMessages(player, locations);
+                            } else if (!locations.isEmpty() && !locations.getFirst().dim().isEmpty()) {
+                                var loc = locations.getFirst();
+                                if (loc.dim().equals(mc.level.dimension().location().toString())) {
+                                    player.lookAt(EntityAnchorArgument.Anchor.EYES,
+                                            new Vec3(loc.pos().getX() + 0.5, loc.pos().getY() + 0.5, loc.pos().getZ() + 0.5));
+                                } else {
+                                    sendLocationMessages(player, List.of(loc));
                                 }
                             }
                         }

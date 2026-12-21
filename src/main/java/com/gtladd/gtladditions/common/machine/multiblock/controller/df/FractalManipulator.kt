@@ -1,12 +1,10 @@
 package com.gtladd.gtladditions.common.machine.multiblock.controller.df
 
-import org.gtlcore.gtlcore.api.machine.ISuspendableMachine
 import org.gtlcore.gtlcore.api.machine.multiblock.IModularMachineModule
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeStatus
 import org.gtlcore.gtlcore.api.recipe.RecipeMultiplierTracker
 import org.gtlcore.gtlcore.api.recipe.RecipeResult
-import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper.handleRecipeOutput
 import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper.matchRecipe
 import org.gtlcore.gtlcore.integration.monitor.IMonitorRecipeInputs
 
@@ -35,6 +33,7 @@ import net.minecraft.network.chat.HoverEvent
 
 import com.gtladd.gtladditions.api.machine.IRecipeSearchProvider
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
+import com.gtladd.gtladditions.api.machine.logic.finishRecipeAndContinue
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.api.recipe.IWirelessGTRecipe
 import com.gtladd.gtladditions.api.recipe.OptimizedRecipeSearch
@@ -99,13 +98,7 @@ class FractalManipulator(holder: IMachineBlockEntity) :
         } else {
             0
         }
-        val effectiveTier = if (this.host?.hecModule?.isWorkingEnabled == true &&
-            this.host?.hecModule?.hasDrone() == true
-        ) {
-            14
-        } else {
-            tier
-        }
+        val effectiveTier = this.host?.hecModule?.effectiveHostTier(tier) ?: tier
         val builder = MultiblockDisplayText.builder(textList, isFormed())
             .setWorkingStatus(recipeLogic.isWorkingEnabled, recipeLogic.isActive)
         if (this.host?.hecModule?.uuid == null) {
@@ -191,14 +184,7 @@ class FractalManipulator(holder: IMachineBlockEntity) :
 
         fun handleGTRecipe(): Boolean {
             if (fmMachine.host?.rtbeModule?.isWorking == true) {
-                val hec = fmMachine.host?.hecModule
-                val effectiveTier =
-                    if (hec != null && hec.isWorkingEnabled && hec.hasDrone()
-                    ) {
-                        14
-                    } else {
-                        fmMachine.tier
-                    }
+                val effectiveTier = fmMachine.host?.hecModule?.effectiveHostTier(fmMachine.tier) ?: fmMachine.tier
                 val ctx = fmMachine.getActiveSearchContext()
                 (
                     lastOriginRecipe ?: (
@@ -300,17 +286,7 @@ class FractalManipulator(holder: IMachineBlockEntity) :
         }
 
         override fun onRecipeFinish() {
-            lastRecipe?.let { handleRecipeOutput(fmMachine, it) }
-            if (machine is ISuspendableMachine) {
-                val ism = machine as ISuspendableMachine
-                if (ism.`gtlcore$isSuspendAfterFinish`()) {
-                    this.status = Status.SUSPEND
-                    ism.`gtlcore$setSuspendAfterFinish`(false)
-                } else {
-                    if (fmMachine.withSearchContext { handleGTRecipe() }) return
-                    status = Status.IDLE
-                }
-            }
+            if (finishRecipeAndContinue { fmMachine.withSearchContext { handleGTRecipe() } }) return
             progress = 0
             duration = 0
         }

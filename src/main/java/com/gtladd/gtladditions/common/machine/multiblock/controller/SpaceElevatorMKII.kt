@@ -11,6 +11,8 @@ import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.level.Level
+import net.minecraftforge.api.distmarker.Dist
+import net.minecraftforge.api.distmarker.OnlyIn
 
 open class SpaceElevatorMKII(holder: IMachineBlockEntity) : SpaceElevatorMachine(holder) {
 
@@ -81,6 +83,7 @@ open class SpaceElevatorMKII(holder: IMachineBlockEntity) : SpaceElevatorMachine
         }
     }
 
+    @OnlyIn(Dist.CLIENT)
     override fun getModulesForRendering(): List<ModuleRenderInfo?> {
         return mutableListOf<ModuleRenderInfo?>(
             ModuleRenderInfo(BlockPos(4, 0, 14), Direction.NORTH, Direction.UP, Direction.NORTH, Direction.UP, RESOURCE_COLLECTION),

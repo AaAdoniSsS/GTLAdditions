@@ -22,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -106,23 +107,34 @@ public final class BatchScheduler {
 
     private final List<Thread> finishedScratch = new ArrayList<>();
 
+    // Thread.recipe 是 final。批次不变时复用分组，仍逐组按原顺序扣电。
+    private Collection<List<Thread>> cachedInputGroups;
+
+    private record MergedCandidates(List<GTRecipe> me, List<GTRecipe> domain, List<GTRecipe> recipes) {}
+
+    private MergedCandidates mergedCandidates;
+
     private final BitSet usedIds = new BitSet();
 
     private final IRecipeLogicMachine machine;
     private final IThreadBatchLogic owner;
-    private final BatchDiagnostics diag;
 
     private int startsThisTick;
 
     private final Map<GTRecipe, GTRecipe> preparedCache = new IdentityHashMap<>();
     private final Set<GTRecipe> failedThisTick = Collections.newSetFromMap(new IdentityHashMap<GTRecipe, Boolean>());
-    // 轮转游标：成功开批后推进一格，让多个候选轮流拿到槽位，而不是被第一个吃满
-    private final Map<GTRecipeType, Integer> cursors = new IdentityHashMap<>();
 
-    public BatchScheduler(IRecipeLogicMachine machine, IThreadBatchLogic owner, BatchDiagnostics diag) {
+    private static final class Cursor {
+
+        int next;
+    }
+
+    // 每种配方类型独立轮转，成功时只推进游标，避免反复装箱、写表。
+    private final Map<GTRecipeType, Cursor> cursors = new IdentityHashMap<>();
+
+    public BatchScheduler(IRecipeLogicMachine machine, IThreadBatchLogic owner) {
         this.machine = machine;
         this.owner = owner;
-        this.diag = diag;
     }
 
     public int size() {
@@ -151,18 +163,34 @@ public final class BatchScheduler {
 
     public void resetRecipeLogic() {
         threads.clear();
+        cachedInputGroups = null;
+        mergedCandidates = null;
         usedIds.clear();
         cursors.clear();
     }
 
-    public void tick() {
-        finishedScratch.clear();
+    private Collection<List<Thread>> inputGroups() {
+        if (cachedInputGroups != null) return cachedInputGroups;
+        if (threads.isEmpty()) return List.of();
+        GTRecipe first = threads.getFirst().recipe;
+        int prefix = 1;
+        while (prefix < threads.size() && threads.get(prefix).recipe == first) prefix++;
+        if (prefix == threads.size()) {
+            cachedInputGroups = List.of(new ArrayList<>(threads));
+            return cachedInputGroups;
+        }
+        // 初始容量和插入顺序会影响缺电时各组得到的电量，保持与原实现一致。
         Map<GTRecipe, List<Thread>> pending = new IdentityHashMap<>();
         for (int i = 0; i < threads.size(); i++) {
             Thread thread = threads.get(i);
-            pending.computeIfAbsent(thread.recipe, key -> new ArrayList<>()).add(thread);
+            pending.computeIfAbsent(thread.recipe, key -> new ArrayList<>(1)).add(thread);
         }
-        for (List<Thread> group : pending.values()) {
+        cachedInputGroups = pending.values();
+        return cachedInputGroups;
+    }
+
+    public void tick() {
+        for (List<Thread> group : inputGroups()) {
             boolean[] paid = owner.tickInputs(group);
             for (int i = 0; i < group.size(); i++) {
                 Thread thread = group.get(i);
@@ -172,21 +200,30 @@ public final class BatchScheduler {
                 }
             }
         }
+        // 保留原开批顺序出料，仅在移除批次后搬移后续元素。
         int write = 0;
         for (int i = 0; i < threads.size(); i++) {
             Thread thread = threads.get(i);
             if (thread.finished()) {
                 finishedScratch.add(thread);
             } else {
-                threads.set(write++, thread);
+                if (write != i) threads.set(write, thread);
+                write++;
             }
         }
-        while (threads.size() > write) {
-            threads.removeLast();
-        }
-        for (Thread scratch : finishedScratch) {
-            owner.finishOutputs(scratch);
-            freeId(scratch.id);
+        if (!finishedScratch.isEmpty()) {
+            cachedInputGroups = null;
+            while (threads.size() > write) {
+                threads.removeLast();
+            }
+            try {
+                for (Thread scratch : finishedScratch) {
+                    owner.finishOutputs(scratch);
+                    freeId(scratch.id);
+                }
+            } finally {
+                finishedScratch.clear();
+            }
         }
 
         int slots = Math.max(1, owner.slots());
@@ -195,6 +232,7 @@ public final class BatchScheduler {
             if (thread == null) {
                 break;
             }
+            cachedInputGroups = null;
             threads.add(thread);
         }
     }
@@ -222,9 +260,7 @@ public final class BatchScheduler {
     }
 
     public void load(CompoundTag parent) {
-        threads.clear();
-        usedIds.clear();
-        cursors.clear();
+        resetRecipeLogic();
         if (parent == null) {
             return;
         }
@@ -263,14 +299,13 @@ public final class BatchScheduler {
 
     public void beginTick() {
         startsThisTick = 0;
-        preparedCache.clear();
-        failedThisTick.clear();
+        mergedCandidates = null;
+        if (!preparedCache.isEmpty()) preparedCache.clear();
+        if (!failedThisTick.isEmpty()) failedThisTick.clear();
     }
 
     public void reset() {
-        threads.clear();
-        usedIds.clear();
-        cursors.clear();
+        resetRecipeLogic();
         preparedCache.clear();
         failedThisTick.clear();
     }
@@ -284,9 +319,8 @@ public final class BatchScheduler {
 
         GTRecipe locked = owner.isLock() ? owner.getLockRecipe() : null;
         if (locked != null) {
-            boolean runningNow = owner.runningRecipeIds().contains(locked.getId());
+            boolean runningNow = owner.isRecipeRunning(locked.getId());
             if (!lockStillValid(locked, runningNow)) {
-                diag.reject("配方锁定：锁定的配方当前做不了，停机等待（不改跑其它配方）", locked, null);
                 return null;
             }
         }
@@ -296,26 +330,30 @@ public final class BatchScheduler {
     }
 
     private GTRecipe findForType(GTRecipeType type, @Nullable RecipeCharge charge, int parallelBudget) {
-        diag.startTableScan();
         // 统合样板总成的派生配方只在 meCachedCandidates 里，整表有候选时也不能跳过它。
         List<GTRecipe> candidates = mergeCandidates(owner.meCachedCandidates(type), owner.domainCandidates(type));
         if (candidates.isEmpty()) {
-            diag.reject("候选=0（查表没命中：物品/流体/电路是否齐全）", null, null);
             return null;
         }
         return scanCandidates(type, candidates, charge, parallelBudget);
     }
 
-    private static List<GTRecipe> mergeCandidates(List<GTRecipe> meCandidates, List<GTRecipe> domainCandidates) {
+    private List<GTRecipe> mergeCandidates(List<GTRecipe> meCandidates, List<GTRecipe> domainCandidates) {
         if (meCandidates.isEmpty()) return domainCandidates;
         if (domainCandidates.isEmpty()) return meCandidates;
-        var seen = new HashSet<String>();
+        // 两路都是本轮搜索的快照。仅复用候选顺序，仓容、预检和实扣仍逐批执行。
+        var cached = mergedCandidates;
+        if (cached != null && cached.me() == meCandidates && cached.domain() == domainCandidates) {
+            return cached.recipes();
+        }
+        Set<String> seen = HashSet.newHashSet(meCandidates.size() + domainCandidates.size());
         var merged = new ArrayList<GTRecipe>(meCandidates.size() + domainCandidates.size());
         for (var list : List.of(meCandidates, domainCandidates)) {
             for (GTRecipe recipe : list) {
                 if (recipe != null && seen.add(UnifiedPatternRecipes.key(recipe))) merged.add(recipe);
             }
         }
+        mergedCandidates = new MergedCandidates(meCandidates, domainCandidates, merged);
         return merged;
     }
 
@@ -326,22 +364,22 @@ public final class BatchScheduler {
         if (total == 0) {
             return null;
         }
-        // 候选数会变（整表和 ME 缓存两条来源切换），取值必须取模，否则越界
-        int start = cursors.getOrDefault(type, 0) % total;
+        // 候选列表缩短时才需取模。失败时只推进本次扫描，成功后才更新轮转游标。
+        Cursor cursor = cursors.computeIfAbsent(type, key -> new Cursor());
+        int index = cursor.next;
+        if (index >= total) index %= total;
         for (int i = 0; i < total; i++) {
-            int index = (start + i) % total;
             GTRecipe raw = candidates.get(index);
-            if (failedThisTick.contains(raw)) {
+            if (++index == total) index = 0;
+            if (!failedThisTick.isEmpty() && failedThisTick.contains(raw)) {
                 continue;
             }
             if (!lockAllows(raw)) {
                 failedThisTick.add(raw);
-                diag.noteScanReject(raw, "配方锁定：非锁定配方，跳过", null);
                 continue;
             }
             if (!owner.acceptsCandidate(raw)) {
                 failedThisTick.add(raw);
-                diag.noteScanReject(raw, "机器准入门槛拒绝（层级/条件/温度）", null);
                 continue;
             }
             GTRecipe selected;
@@ -350,33 +388,28 @@ public final class BatchScheduler {
                 if (selected == null) {
                     try {
                         selected = owner.prepareBatch(raw);
-                    } catch (RuntimeException e) {
+                    } catch (RuntimeException ignored) {
                         failedThisTick.add(raw);
-                        diag.noteScanReject(raw, "自备折算异常：" + e, null);
                         continue;
                     }
                     if (selected == null) {
                         failedThisTick.add(raw);
-                        diag.noteScanReject(raw, "自备折算返回 null", null);
                         continue;
                     }
                     preparedCache.put(raw, selected);
                 }
                 if (!RecipeRunnerHelper.matchRecipeOutput(machine, selected)) {
-                    diag.noteScanReject(selected, "输出仓放不下产物", null);
                     continue;
                 }
             } else {
                 GTRecipe modified = owner.modifyRecipe(raw);
                 if (modified == null) {
-                    diag.noteScanReject(raw, "配方修改器返回 null（去重/门槛拒绝）", null);
                     continue;
                 }
                 Pair<GTRecipe, Integer> par = GTRecipeModifiers.accurateParallel(
                         machine.self(), modified, parallelBudget, false);
                 selected = par.getFirst();
                 if (selected == null) {
-                    diag.noteScanReject(raw, "并行计算返回 null", null);
                     continue;
                 }
                 if (selected != modified) {
@@ -386,39 +419,32 @@ public final class BatchScheduler {
                     dst.setBatchSize(src.getBatchSize());
                 }
                 if (!RecipeRunnerHelper.matchRecipeInput(machine, selected)) {
-                    diag.noteScanReject(selected, "物品/流体不匹配(含ME样板仓)", null);
                     continue;
                 }
                 GTRecipe.ActionResult tickResult = selected.matchTickRecipe(machine);
                 if (!tickResult.isSuccess()) {
-                    diag.noteScanReject(selected, "每tick输入不足(EU等)", BatchDiagnostics.reasonText(tickResult));
                     continue;
                 }
                 GTRecipe.ActionResult conditionResult = selected.checkConditions(owner.asRecipeLogic());
                 if (!conditionResult.isSuccess()) {
-                    diag.noteScanReject(selected, "配方条件不满足", BatchDiagnostics.reasonText(conditionResult));
                     continue;
                 }
                 if (!RecipeRunnerHelper.matchRecipeOutput(machine, selected)) {
-                    diag.noteScanReject(selected, "输出仓放不下产物", null);
                     continue;
                 }
             }
 
             if (charge != null) {
                 if (!charge.check(selected)) {
-                    diag.noteScanReject(selected, "资源预留检查失败", null);
                     continue;
                 }
                 if (!charge.commit()) {
                     charge.rollback();
-                    diag.noteScanReject(selected, "资源预留提交失败（已回滚）", null);
                     continue;
                 }
             }
-            diag.reject("有配方可跑", raw, null);
             startsThisTick++;
-            cursors.put(type, (index + 1) % total);
+            cursor.next = index;
             if (raw != null && owner.isLock() && owner.getLockRecipe() == null) {
                 owner.setLockRecipe(raw);
             }

@@ -1,10 +1,8 @@
 package com.gtladd.gtladditions.common.machine.multiblock.controller
 
 import org.gtlcore.gtlcore.api.data.tag.GTLTagPrefix.nanoswarm
-import org.gtlcore.gtlcore.api.machine.ISuspendableMachine
 import org.gtlcore.gtlcore.api.recipe.RecipeResult
 import org.gtlcore.gtlcore.api.recipe.RecipeResult.fail
-import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper.handleRecipeOutput
 import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper.matchRecipeOutput
 import org.gtlcore.gtlcore.common.data.GTLMaterials
 
@@ -34,6 +32,7 @@ import net.minecraft.world.item.ItemStack
 
 import com.gtladd.gtladditions.api.machine.MultipleRecipesMachine
 import com.gtladd.gtladditions.api.machine.logic.MultipleRecipesLogic
+import com.gtladd.gtladditions.api.machine.logic.finishRecipeAndContinue
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.api.recipe.OptimizedRecipeSearch
 import com.gtladd.gtladditions.utils.ComponentUtil.toComponent
@@ -168,14 +167,8 @@ class BiologicalSimulationLaboratory(holder: IMachineBlockEntity) :
             }
 
         override fun onRecipeFinish() {
-            lastRecipe?.let { handleRecipeOutput(this.bslMachine, it) }
-            if (machine is ISuspendableMachine) {
-                val ism = machine as ISuspendableMachine
-                if (ism.`gtlcore$isSuspendAfterFinish`()) {
-                    this.status = Status.SUSPEND
-                    ism.`gtlcore$setSuspendAfterFinish`(false)
-                } else {
-                    val continued = bslMachine.withSearchContext { ctx ->
+            if (finishRecipeAndContinue {
+                    bslMachine.withSearchContext { ctx ->
                         (if (this.isMultipleRecipe) getMultipleRecipe(ctx) else this.oneRecipe)?.let {
                             if (matchRecipeOutput(this.bslMachine, it)) {
                                 setupRecipe(it)
@@ -184,9 +177,9 @@ class BiologicalSimulationLaboratory(holder: IMachineBlockEntity) :
                         }
                         false
                     }
-                    if (continued) return
-                    status = Status.IDLE
                 }
+            ) {
+                return
             }
             progress = 0
             duration = 0

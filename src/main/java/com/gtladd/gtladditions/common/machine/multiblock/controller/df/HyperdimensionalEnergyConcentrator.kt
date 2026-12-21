@@ -16,6 +16,7 @@ import com.gregtechceu.gtceu.api.machine.fancyconfigurator.CombinedDirectionalFa
 import com.gregtechceu.gtceu.api.machine.feature.IMachineLife
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic
 import com.gregtechceu.gtceu.api.recipe.GTRecipe
+import com.gregtechceu.gtceu.common.data.GTItems
 import com.gregtechceu.gtceu.data.recipe.builder.GTRecipeBuilder
 import com.gregtechceu.gtceu.utils.FormattingUtil
 
@@ -147,7 +148,10 @@ class HyperdimensionalEnergyConcentrator(holder: IMachineBlockEntity) :
     }
 
     override fun shouldOpenUI(player: Player, hand: InteractionHand, hit: BlockHitResult): Boolean {
-        if (this.uuid == null || this.uuid != player.uuid) this.uuid = player.uuid
+        // 打开界面只做查看，只有手持闪存右键才改绑，避免访客开界面就切走无线电网。
+        if (player.getItemInHand(hand).`is`(GTItems.TOOL_DATA_STICK.asItem())) {
+            this.uuid = player.uuid
+        }
         return true
     }
 
@@ -227,6 +231,9 @@ class HyperdimensionalEnergyConcentrator(holder: IMachineBlockEntity) :
     fun hasDrone(): Boolean {
         return machineStorage.getStackInSlot(0).count > 0
     }
+
+    // 显示和配方筛选共用，避免界面等级与实际可搜索等级不一致。
+    fun effectiveHostTier(hostTier: Int): Int = if (isWorkingEnabled && hasDrone()) 14 else hostTier
 
     @Persisted
     private var lastHasDrone = false

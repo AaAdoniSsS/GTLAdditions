@@ -70,6 +70,10 @@ public interface IThreadBatchLogic extends ILockRecipe {
 
     ObjectSet<ResourceLocation> runningRecipeIds();
 
+    default boolean isRecipeRunning(ResourceLocation id) {
+        return runningRecipeIds().contains(id);
+    }
+
     int runningBatches();
 
     List<MultiModeRecipeLogic.BatchView> snapshotBatches();

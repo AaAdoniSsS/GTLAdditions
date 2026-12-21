@@ -14,7 +14,6 @@ import net.minecraft.network.chat.Component
 
 import com.gtladd.gtladditions.api.machine.IMultipleRecipeTypeMachine
 import com.gtladd.gtladditions.api.recipe.MultiGTRecipeType
-import com.gtladd.gtladditions.utils.ComponentUtil.literal
 import com.gtladd.gtladditions.utils.ComponentUtil.translatable
 import com.gtladd.gtladditions.utils.MathUtil.minToInt
 
@@ -56,7 +55,7 @@ class GTLAddMachineModeFancyConfigurator(private var machine: IMultipleRecipeTyp
         }
     }
 
-    override fun getTabTooltips() = listOf("Change active Machine Mode".literal)
+    override fun getTabTooltips() = listOf(Component.translatable("gtladditions.gui.machine_mode.tooltip"))
 
     inner class MachineModeConfigurator(x: Int, y: Int, width: Int, height: Int) : WidgetGroup(x, y, width, height) {
         override fun writeInitialData(buffer: FriendlyByteBuf) {

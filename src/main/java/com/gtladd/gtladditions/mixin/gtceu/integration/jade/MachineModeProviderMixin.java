@@ -91,9 +91,6 @@ public class MachineModeProviderMixin {
             iTooltip.add(Component.translatable("gtladditions.jade.threads",
                     serverData.getInt("gtladditions_threads")).withStyle(ChatFormatting.AQUA));
         }
-        if (serverData.contains("gtladditions_diag")) {
-            iTooltip.add(Component.literal(serverData.getString("gtladditions_diag")).withStyle(ChatFormatting.GRAY));
-        }
         if (serverData.contains("gtladditions_batch_total")) {
             iTooltip.add(Component.translatable("gtladditions.monitor.summary",
                     serverData.getInt("gtladditions_batch_total")).withStyle(ChatFormatting.GOLD));
@@ -184,10 +181,6 @@ public class MachineModeProviderMixin {
                     }
                     compoundTag.put("gtladditions_batches", list);
                     compoundTag.putInt("gtladditions_batch_total", total);
-                }
-                String diag = threaded.diagnosticDetail();
-                if (!diag.isEmpty()) {
-                    compoundTag.putString("gtladditions_diag", diag.length() > 200 ? diag.substring(0, 200) + "…" : diag);
                 }
             }
         }

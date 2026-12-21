@@ -103,7 +103,7 @@ public class HarmonyMachineMixin extends NoEnergyMultiblockMachine implements IM
                     instance.recipeType,
                     instance.id,
                     instance.inputs,
-                    Map.of(FluidRecipeCapability.CAP, ContentList.Companion.getFluidStackList(GTLMaterials.RawStarMatter.getFluid(FluidStorageKeys.PLASMA, 1310720 * 12))),
+                    Map.of(FluidRecipeCapability.CAP, ContentList.Companion.getFluidStackList(GTLMaterials.RawStarMatter.getFluid(FluidStorageKeys.PLASMA, 39321600))),
                     instance.tickInputs,
                     instance.tickOutputs,
                     instance.inputChanceLogics,

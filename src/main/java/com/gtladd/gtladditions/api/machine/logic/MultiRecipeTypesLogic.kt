@@ -1,11 +1,9 @@
 package com.gtladd.gtladditions.api.machine.logic
 
-import org.gtlcore.gtlcore.api.machine.ISuspendableMachine
 import org.gtlcore.gtlcore.api.machine.trait.ILockRecipe
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeStatus
 import org.gtlcore.gtlcore.api.recipe.IGTRecipe
 import org.gtlcore.gtlcore.api.recipe.RecipeResult
-import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper.handleRecipeOutput
 import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper.matchRecipe
 import org.gtlcore.gtlcore.integration.monitor.IMonitorRecipeInputs
 import org.gtlcore.gtlcore.integration.monitor.MachineMonitorEntries
@@ -112,18 +110,7 @@ class MultiRecipeTypesLogic(private val multiTypeMachine: MultipleRecipeTypesMac
     }
 
     override fun onRecipeFinish() {
-        machine.afterWorking()
-        lastRecipe?.let { handleRecipeOutput(machine, it) }
-        if (machine is ISuspendableMachine) {
-            val ism = machine as ISuspendableMachine
-            if (ism.`gtlcore$isSuspendAfterFinish`()) {
-                this.status = Status.SUSPEND
-                ism.`gtlcore$setSuspendAfterFinish`(false)
-            } else {
-                lastOriginRecipe?.let { if (handleSearchingRecipes(it)) return }
-                status = Status.IDLE
-            }
-        }
+        if (finishRecipeAndContinue { lastOriginRecipe?.let { handleSearchingRecipes(it) } ?: false }) return
         progress = 0
         duration = 0
     }

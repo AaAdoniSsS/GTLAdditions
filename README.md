@@ -17,7 +17,7 @@ This mod is developed based on the `GregTech Leisure`. On the basis of this Modp
 
 ## Requirement
 
-- GTLCore  `Version >= 1.2.3.4` [Github](https://github.com/GNSW/GTLCore)
+- GTLCore  `Version >= 1.2.3.4-fix1` [Github](https://github.com/GNSW/GTLCore)
 - Kotlin For Forge `Version >= 4.11.0` [Curseforge](https://www.curseforge.com/minecraft/mc-mods/kotlin-for-forge) [Modrinth](https://modrinth.com/mod/kotlin-for-forge)
 - Java `Version >= 21`
 

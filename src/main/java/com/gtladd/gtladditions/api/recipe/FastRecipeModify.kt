@@ -1,6 +1,8 @@
 package com.gtladd.gtladditions.api.recipe
 
+import org.gtlcore.gtlcore.api.machine.multiblock.IParallelInfo
 import org.gtlcore.gtlcore.api.recipe.IGTRecipe
+import org.gtlcore.gtlcore.api.recipe.RecipeMultiplierTracker
 import org.gtlcore.gtlcore.config.ConfigHolder
 import org.gtlcore.gtlcore.utils.NumberUtils
 
@@ -13,6 +15,7 @@ import com.gtladd.gtladditions.api.recipe.content.ContentList.Companion.getEUtLi
 import com.gtladd.gtladditions.utils.GTRecipeUtils.copy
 import com.gtladd.gtladditions.utils.GTRecipeUtils.euTier
 import com.gtladd.gtladditions.utils.GTRecipeUtils.getEU
+import com.gtladd.gtladditions.utils.GTRecipeUtils.markActualParallel
 import com.gtladd.gtladditions.utils.GTRecipeUtils.modify
 import com.gtladd.gtladditions.utils.GTRecipeUtils.modifyNotTick
 import com.gtladd.gtladditions.utils.GTRecipeUtils.setEU
@@ -29,7 +32,20 @@ object FastRecipeModify {
 
     private val defaultReduceResult = ReduceResult(1.0, 1.0)
 
+    private fun updateTheoreticalParallel(machine: WorkableElectricMultiblockMachine, parallel: Long) {
+        if (parallel <= 0) return
+        RecipeMultiplierTracker.captureTheoreticalParallel(machine.self(), parallel)
+        (machine as? IParallelInfo)?.updateTheoreticalParallel(parallel)
+    }
+
+    private fun WorkableElectricMultiblockMachine.markParallelInfo(recipe: GTRecipe, theoreticalParallel: Long): GTRecipe {
+        recipe.markActualParallel((recipe as IGTRecipe).realParallels)
+        if (theoreticalParallel > 0) (recipe as IGTRecipe).theoreticalParallels = theoreticalParallel
+        return recipe
+    }
+
     fun rrfModify(machine: WorkableElectricMultiblockMachine, recipe: GTRecipe, maxEU: Double, isWireless: Boolean = false, machineParallel: Long, ocResult: OverClockFactor, mdRecipe: (GTRecipe) -> GTRecipe?): GTRecipe? {
+        updateTheoreticalParallel(machine, machineParallel)
         if (maxEU <= 0) return null
         val mr = mdRecipe.invoke(recipe.copy) ?: return null
         val eut = mr.getEU
@@ -64,10 +80,11 @@ object FastRecipeModify {
         } else {
             mr.modifyNotTick(machine, stResult.parallel)
         }
-        return mr
+        return machine.markParallelInfo(mr, machineParallel)
     }
 
     fun modify(machine: WorkableElectricMultiblockMachine, recipe: GTRecipe, machineParallel: Long, isSub: Boolean = true, ocResult: OverClockFactor, lossySubTick: Boolean = false, reResult: (GTRecipe) -> ReduceResult): GTRecipe? {
+        updateTheoreticalParallel(machine, machineParallel)
         val mov = machine.overclockVoltage
         if (mov <= 0) return null
         val red = reResult.invoke(recipe)
@@ -86,17 +103,18 @@ object FastRecipeModify {
             subTickParallelOC(d, peu.toDouble(), ocAmount, mov, isSub, ocResult, pr, lossySubTick)
         }
 
-        return useSubTickResult(machine, stResult, recipe, pr, false)
+        return machine.markParallelInfo(useSubTickResult(machine, stResult, recipe, pr, false), machineParallel)
     }
 
     fun copyModify(machine: WorkableElectricMultiblockMachine, recipe: GTRecipe, machineParallel: Long, isSub: Boolean = true, isOC: Boolean = true, ocResult: OverClockFactor, mdRecipe: (GTRecipe) -> GTRecipe): GTRecipe? {
+        updateTheoreticalParallel(machine, machineParallel)
         val mov = machine.overclockVoltage
         if (mov <= 0) return null
         val mr = mdRecipe.invoke(recipe.copy)
         val eut = mr.getEU
         val pr = getParallelResult(machine, mr, eut, mov.toDouble(), machineParallel)
         if (pr.actualParallel <= 0) return null
-        if (!isOC) return mr.modify(machine, pr.actualParallel)
+        if (!isOC) return machine.markParallelInfo(mr.modify(machine, pr.actualParallel), machineParallel)
 
         val peu = eut * pr.actualParallel
         val rt = mr.euTier
@@ -108,7 +126,7 @@ object FastRecipeModify {
             subTickParallelOC(mr.duration.toDouble(), peu.toDouble(), ocAmount, mov, isSub, ocResult, pr)
         }
 
-        return useSubTickResult(machine, stResult, mr, pr, true)
+        return machine.markParallelInfo(useSubTickResult(machine, stResult, mr, pr, true), machineParallel)
     }
 
     fun getParallelResult(machine: WorkableElectricMultiblockMachine, recipe: GTRecipe, recipeEUt: Long, machineEnergy: Double, machineParallel: Long): ParallelResult {

@@ -7,6 +7,8 @@ import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.level.block.Rotation
+import net.minecraftforge.api.distmarker.Dist
+import net.minecraftforge.api.distmarker.OnlyIn
 
 object FloatingLightPosHelper {
     // 挂点只有 X 这一维会变：加一层就改 SLOT_LAYERS。2 高度 × 2 侧是结构固定的四个角。
@@ -67,6 +69,7 @@ object FloatingLightPosHelper {
     // 预览用：同一批挂点换到 ModuleRenderInfo 的参考状态(hostFront=UP, hostUp=NORTH)。
     // 那个参考状态不是真机朝向——nonYAxisRotation 只允许水平旋转，它只是把结构坐标系摆正。
     // 别改成 val：ModuleRenderInfo 是 @OnlyIn(CLIENT)，放进字段初始化会让服务端加载它。
+    @OnlyIn(Dist.CLIENT)
     fun renderSlots(definitionAt: (Int) -> MultiblockMachineDefinition): List<ModuleRenderInfo> {
         return SLOTS.map { (slot, corner) ->
             ModuleRenderInfo(

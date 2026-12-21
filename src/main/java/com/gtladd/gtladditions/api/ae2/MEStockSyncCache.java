@@ -17,18 +17,18 @@ public final class MEStockSyncCache {
     public static void syncStock(IStorageService service, ExportOnlyAESlot[] slots) {
         var amounts = collectAmounts(service, slots);
         for (var slot : slots) {
+            GenericStack stock = null;
             var config = slot.getConfig();
             if (config != null) {
                 var key = config.what();
                 long extracted = amounts.getValue(key);
                 if (extracted > 0L) {
-                    slot.setStock(new GenericStack(key, extracted));
-                    notifySlotChanged(slot);
-                    continue;
+                    stock = new GenericStack(key, extracted);
                 }
             }
-            slot.setStock(null);
-            notifySlotChanged(slot);
+            if (!Objects.equals(slot.getStock(), stock)) {
+                slot.setStock(stock);
+            }
         }
     }
 
@@ -56,7 +56,6 @@ public final class MEStockSyncCache {
             }
             if (!Objects.equals(slot.getStock(), stock)) {
                 slot.setStock(stock);
-                notifySlotChanged(slot);
                 changed = true;
             }
         }
@@ -74,13 +73,6 @@ public final class MEStockSyncCache {
 
     private static Object2LongHashMap<AEKey> amountsFor(IStorageService service) {
         return GridStockCache.getAmounts(service, KEYS, 5);
-    }
-
-    private static void notifySlotChanged(ExportOnlyAESlot slot) {
-        var callback = slot.getOnContentsChanged();
-        if (callback != null) {
-            callback.run();
-        }
     }
 
     private static void collectDualKeys(ExportOnlyAESlot[] itemSlots, ExportOnlyAESlot[] fluidSlots) {

@@ -1,6 +1,5 @@
 package com.gtladd.gtladditions.api.machine.logic
 
-import org.gtlcore.gtlcore.api.machine.ISuspendableMachine
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeStatus
 import org.gtlcore.gtlcore.api.recipe.RecipeResult
 import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper.*
@@ -23,6 +22,17 @@ import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 
 open class MultipleRecipesLogic(private val gtlAddMachine: MultipleRecipesMachine) :
     MultipleRecipesLogic(gtlAddMachine), IRecipeStatus {
+
+    private var drivenByOwner = false
+
+    internal fun markDrivenByOwner() {
+        drivenByOwner = true
+    }
+
+    // 作为 MultiModeRecipeLogic 的内层 fallback 时，tick 只能由外层驱动；独立使用时仍由 RecipeLogic 自行订阅。
+    override fun updateTickSubscription() {
+        if (!drivenByOwner) super.updateTickSubscription()
+    }
 
     override fun findAndHandleRecipe() {
         lastRecipe = null
@@ -104,14 +114,8 @@ open class MultipleRecipesLogic(private val gtlAddMachine: MultipleRecipesMachin
     open fun getLookup(): GTRecipeLookup = machine.recipeType.lookup
 
     override fun onRecipeFinish() {
-        lastRecipe?.let { handleRecipeOutput(machine, it) }
-        if (machine is ISuspendableMachine) {
-            val ism = machine as ISuspendableMachine
-            if (ism.`gtlcore$isSuspendAfterFinish`()) {
-                this.status = Status.SUSPEND
-                ism.`gtlcore$setSuspendAfterFinish`(false)
-            } else {
-                val continued = gtlAddMachine.withSearchContext { ctx ->
+        if (finishRecipeAndContinue {
+                gtlAddMachine.withSearchContext { ctx ->
                     (if (gtlAddMachine.isMultipleMode) getMultipleRecipe(ctx) else getOverclockRecipe(ctx))?.let { recipe ->
                         if (matchRecipeOutput(machine, recipe)) {
                             setupRecipe(recipe)
@@ -120,9 +124,9 @@ open class MultipleRecipesLogic(private val gtlAddMachine: MultipleRecipesMachin
                     }
                     false
                 }
-                if (continued) return
-                status = Status.IDLE
             }
+        ) {
+            return
         }
         progress = 0
         duration = 0

@@ -91,6 +91,7 @@ item_ids:
 > The maximum power that can be obtained by the base is 1A MAX, and it needs to be put into the Hyperdimensional Drone to increase the upper limit of power(This will also lock the recipe level at MAX), and the maximum can be put into 64 \
 > A hyperdimensional drone is launched (consumed) every hour to maintain connection with the wireless energy network \
 > It is necessary to provide 524,288 CWU/t, 64A <Color color="#FF0000">**MAX**</Color> and 240B/s of Gelid Cryotheum to maintain the operation of the module
+> When changing the wireless network, right-click the module host using **Data Stick**
 
 ### Fractal Manipulator
 

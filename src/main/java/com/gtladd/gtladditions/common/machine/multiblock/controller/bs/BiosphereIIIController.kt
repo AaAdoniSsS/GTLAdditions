@@ -28,6 +28,8 @@ import net.minecraft.core.Direction
 import net.minecraft.nbt.ListTag
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemStack
+import net.minecraftforge.api.distmarker.Dist
+import net.minecraftforge.api.distmarker.OnlyIn
 
 import com.gtladd.gtladditions.api.machine.IEnergyMachine
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
@@ -112,6 +114,7 @@ class BiosphereIIIController(holder: IMachineBlockEntity) :
 
     override fun getMaxModuleCount() = 8
 
+    @OnlyIn(Dist.CLIENT)
     override fun getModulesForRendering() = listOf(
         ModuleRenderInfo(BlockPos(6, 0, -7), Direction.NORTH, Direction.UP, Direction.NORTH, Direction.UP, MultiBlockMachine.BIOSPHERE_III_MODULE),
         ModuleRenderInfo(BlockPos(-6, 0, -7), Direction.NORTH, Direction.UP, Direction.NORTH, Direction.UP, MultiBlockMachine.BIOSPHERE_III_MODULE),
@@ -144,7 +147,7 @@ class BiosphereIIIController(holder: IMachineBlockEntity) :
                 this.status = Status.WORKING
                 ++this.progress
             } else {
-                this.status = Status.SUSPEND
+                this.setWaiting(null)
             }
         }
 

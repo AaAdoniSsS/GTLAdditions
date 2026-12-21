@@ -67,9 +67,7 @@ open class MultipleRecipesMachine(holder: IMachineBlockEntity) :
         if (logic is ThreadedMultipleRecipesLogic) {
             return logic.createFallback()
         }
-        return object : MultipleRecipesLogic(this@MultipleRecipesMachine) {
-            override fun updateTickSubscription() {}
-        }
+        return MultipleRecipesLogic(this@MultipleRecipesMachine).also { it.markDrivenByOwner() }
     }
 
     open fun testBefore(obj: Any) = true

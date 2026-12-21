@@ -1,14 +1,13 @@
 package com.gtladd.gtladditions.common.machine.multiblock.controller.df
 
-import org.gtlcore.gtlcore.api.machine.ISuspendableMachine
 import org.gtlcore.gtlcore.api.machine.multiblock.IModularMachineHost
 import org.gtlcore.gtlcore.api.machine.multiblock.IModularMachineModule
+import org.gtlcore.gtlcore.api.machine.multiblock.IParallelInfo
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeStatus
 import org.gtlcore.gtlcore.api.recipe.IGTRecipe
 import org.gtlcore.gtlcore.api.recipe.RecipeMultiplierTracker
 import org.gtlcore.gtlcore.api.recipe.RecipeResult
-import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper.handleRecipeOutput
 import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper.matchRecipe
 import org.gtlcore.gtlcore.integration.monitor.IMonitorRecipeInputs
 import org.gtlcore.gtlcore.utils.datastructure.ModuleRenderInfo
@@ -34,11 +33,14 @@ import net.minecraft.nbt.ListTag
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Component.translatable
 import net.minecraft.network.chat.HoverEvent
+import net.minecraftforge.api.distmarker.Dist
+import net.minecraftforge.api.distmarker.OnlyIn
 
 import com.gtladd.gtladditions.api.machine.IEnergyMachine
 import com.gtladd.gtladditions.api.machine.IMultipleRecipeTypeMachine
 import com.gtladd.gtladditions.api.machine.IRecipeSearchProvider
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
+import com.gtladd.gtladditions.api.machine.logic.finishRecipeAndContinue
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.api.recipe.IWirelessGTRecipe
 import com.gtladd.gtladditions.api.recipe.OptimizedRecipeSearch
@@ -125,13 +127,7 @@ class RecursiveReverseForge(holder: IMachineBlockEntity) :
         } else {
             0
         }
-        val effectiveTier = if (hecModule?.isWorkingEnabled == true &&
-            hecModule?.hasDrone() == true
-        ) {
-            14
-        } else {
-            tier
-        }
+        val effectiveTier = hecModule?.effectiveHostTier(tier) ?: tier
         val builder = MultiblockDisplayText.builder(textList, isFormed())
             .setWorkingStatus(recipeLogic.isWorkingEnabled, recipeLogic.isActive)
         if (hecModule?.uuid == null) {
@@ -173,6 +169,7 @@ class RecursiveReverseForge(holder: IMachineBlockEntity) :
         super.onStructureFormed()
         safeClearModules()
         scanAndConnectModules()
+        (this as IParallelInfo).updateTheoreticalParallel(Int.MAX_VALUE.toLong())
     }
 
     override fun getModuleSet() = this.modulePos
@@ -208,6 +205,7 @@ class RecursiveReverseForge(holder: IMachineBlockEntity) :
         }
     }
 
+    @OnlyIn(Dist.CLIENT)
     override fun getModulesForRendering() = listOf(
         ModuleRenderInfo(
             BlockPos(33, 0, 7),
@@ -304,7 +302,7 @@ class RecursiveReverseForge(holder: IMachineBlockEntity) :
             }
         }
 
-        private fun effectiveTier(): Int = if (rrfMachine.hecModule?.isWorkingEnabled == true && rrfMachine.hecModule?.hasDrone() == true) 14 else rrfMachine.tier
+        private fun effectiveTier(): Int = rrfMachine.hecModule?.effectiveHostTier(rrfMachine.tier) ?: rrfMachine.tier
 
         private fun checkConditionsOnly(recipe: GTRecipe): Boolean = IGTRecipe.of(recipe).euTier <= effectiveTier()
 
@@ -342,19 +340,13 @@ class RecursiveReverseForge(holder: IMachineBlockEntity) :
         }
 
         override fun onRecipeFinish() {
-            lastRecipe?.let { handleRecipeOutput(rrfMachine, it) }
-            if (rrfMachine is ISuspendableMachine) {
-                val ism = rrfMachine as ISuspendableMachine
-                if (ism.`gtlcore$isSuspendAfterFinish`()) {
-                    this.status = Status.SUSPEND
-                    ism.`gtlcore$setSuspendAfterFinish`(false)
-                } else {
-                    val continued = rrfMachine.withSearchContext {
+            if (finishRecipeAndContinue {
+                    rrfMachine.withSearchContext {
                         lastOriginRecipe != null && modifySearchingRecipes(lastOriginRecipe)
                     }
-                    if (continued) return
-                    status = Status.IDLE
                 }
+            ) {
+                return
             }
             progress = 0
             duration = 0

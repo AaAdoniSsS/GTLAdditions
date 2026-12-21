@@ -27,6 +27,8 @@ import net.minecraft.nbt.ListTag
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.material.Fluid
+import net.minecraftforge.api.distmarker.Dist
+import net.minecraftforge.api.distmarker.OnlyIn
 
 import com.gtladd.gtladditions.api.machine.IEnergyMachine
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
@@ -114,6 +116,7 @@ class FloatingLightController(holder: IMachineBlockEntity) :
 
     override fun getMaxModuleCount() = FloatingLightPosHelper.SLOT_COUNT
 
+    @OnlyIn(Dist.CLIENT)
     override fun getModulesForRendering(): List<ModuleRenderInfo> = FloatingLightPosHelper.renderSlots { index ->
         when (index) {
             0 -> MultiBlockMachine.FLOATING_LIGHT_DEEP_SPACE_INDUSTRIAL_VESSEL_MODULE_1
@@ -157,7 +160,7 @@ class FloatingLightController(holder: IMachineBlockEntity) :
                     }
                 }
             } else {
-                this.status = Status.SUSPEND
+                this.setWaiting(null)
             }
         }
 

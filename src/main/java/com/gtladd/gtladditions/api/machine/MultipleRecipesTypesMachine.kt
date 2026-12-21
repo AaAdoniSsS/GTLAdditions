@@ -20,9 +20,7 @@ open class MultipleRecipesTypesMachine(holder: IMachineBlockEntity) :
     MultipleRecipesMachine(holder), IMultipleRecipeTypeMachine {
 
     override fun createRecipeLogic(vararg args: Any): RecipeLogic = ThreadedMultipleRecipesLogic(this) {
-        object : MultiRecipesTypesLogic(this) {
-            override fun updateTickSubscription() {}
-        }
+        MultiRecipesTypesLogic(this)
     }
 
     override fun getRecipeType(): GTRecipeType = multiRecipeType

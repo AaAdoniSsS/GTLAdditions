@@ -19,7 +19,7 @@ import com.gtladd.gtladditions.common.machine.multiblock.controller.bs.Biosphere
 import com.gtladd.gtladditions.utils.ComponentUtil.toComponent
 import com.gtladd.gtladditions.utils.MathUtil.minToInt
 import com.gtladd.gtladditions.utils.MathUtil.pow
-import com.gtladd.gtladditions.utils.ModuleConnectionTicker
+import com.gtladd.gtladditions.utils.ModuleConnectionLifecycle
 
 abstract class BiosphereIIIModule(holder: IMachineBlockEntity) :
     MultipleRecipesTypesMachine(holder),
@@ -32,20 +32,17 @@ abstract class BiosphereIIIModule(holder: IMachineBlockEntity) :
 
     override fun onStructureFormed() {
         super.onStructureFormed()
-        if (!findAndConnectToHost()) removeFromHost(this.host)
-        ModuleConnectionTicker.attach(this, this)
+        ModuleConnectionLifecycle.connect(this)
     }
 
     override fun onStructureInvalid() {
         super.onStructureInvalid()
-        removeFromHost(this.host)
-        ModuleConnectionTicker.stop(this)
+        ModuleConnectionLifecycle.disconnect(this)
     }
 
     override fun onPartUnload() {
         super.onPartUnload()
-        removeFromHost(this.host)
-        ModuleConnectionTicker.stop(this)
+        ModuleConnectionLifecycle.disconnect(this)
     }
 
     override fun onConnected(host: BiosphereIIIController) {
@@ -84,7 +81,7 @@ abstract class BiosphereIIIModule(holder: IMachineBlockEntity) :
         }
     }
 
-    override fun onMachineRemoved() = removeFromHost(this.host)
+    override fun onMachineRemoved() = ModuleConnectionLifecycle.disconnect(this)
 
     override fun getHostPosition() = this.hostPosition
 

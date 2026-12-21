@@ -39,8 +39,6 @@ public class MultiModeRecipeLogic extends MultipleRecipesLogic implements IThrea
 
     private final IThreadedRecipeMachine threaded;
 
-    private final BatchDiagnostics diag;
-
     private WorkableElectricMultiblockMachine domainHost;
     private RecipeSearchContext domainCtx;
 
@@ -63,8 +61,7 @@ public class MultiModeRecipeLogic extends MultipleRecipesLogic implements IThrea
         // 构造期不能建原逻辑：mixin 会在 MultipleRecipesLogic 构造里做强转，机器此时也没初始化完
         super((ParallelMachine) machine);
         this.threaded = (IThreadedRecipeMachine) machine;
-        this.diag = new BatchDiagnostics(machine);
-        this.scheduler = new BatchScheduler(machine, this, diag);
+        this.scheduler = new BatchScheduler(machine, this);
     }
 
     private void updateEngineGate() {
@@ -113,6 +110,15 @@ public class MultiModeRecipeLogic extends MultipleRecipesLogic implements IThrea
     }
 
     @Override
+    public void setWorkingEnabled(boolean enabled) {
+        super.setWorkingEnabled(enabled);
+        // 暂停按钮只操作外层；内层不同步会在恢复时停在 SUSPEND，或暂停后仍由其旧订阅继续执行。
+        if (original != null) {
+            original.setWorkingEnabled(enabled);
+        }
+    }
+
+    @Override
     public void serverTick() {
         if (isSuspend()) {
             return;
@@ -142,11 +148,16 @@ public class MultiModeRecipeLogic extends MultipleRecipesLogic implements IThrea
             this.lastRecipe = primary.recipe;
             long sumProgress = 0L;
             long sumDuration = 0L;
+            long sumParallels = 0L;
             for (int i = 0; i < scheduler.size(); i++) {
                 Thread batch = scheduler.get(i);
                 sumProgress += Math.max(0, batch.progress);
                 sumDuration += Math.max(1, batch.duration);
+                if (!batch.waiting) {
+                    sumParallels += Math.max(0, batch.use);
+                }
             }
+            primary.recipe.data.putLong(MultipleRecipesLogic.ACTUAL_PARALLELS_KEY, sumParallels);
             this.duration = primary.duration;
             double ratio = (double) sumProgress / (double) Math.max(1L, sumDuration);
             long scaled = this.duration <= 0 ? 0L : (long) (ratio * this.duration);
@@ -255,6 +266,15 @@ public class MultiModeRecipeLogic extends MultipleRecipesLogic implements IThrea
     }
 
     @Override
+    public boolean isRecipeRunning(ResourceLocation id) {
+        for (int i = 0; i < scheduler.size(); i++) {
+            GTRecipe recipe = scheduler.get(i).recipe;
+            if (recipe != null && Objects.equals(id, recipe.getId())) return true;
+        }
+        return false;
+    }
+
+    @Override
     public ObjectSet<ResourceLocation> runningRecipeIds() {
         ObjectSet<ResourceLocation> ids = runningIdsScratch;
         ids.clear();
@@ -327,12 +347,10 @@ public class MultiModeRecipeLogic extends MultipleRecipesLogic implements IThrea
 
     boolean consumeInputs(GTRecipe recipe) {
         if (!machine.beforeWorking(recipe)) {
-            diag.reject("beforeWorking 拒绝（线圈温度/配方门槛）: " + recipe.getId(), null, null);
             return false;
         }
         recipe.preWorking(machine);
         if (!RecipeRunnerHelper.handleRecipeInput(machine, recipe)) {
-            diag.reject("扣料失败(输入仓/ME样板仓不够): " + recipe.getId(), null, null);
             machine.afterWorking();
             return false;
         }
@@ -347,9 +365,7 @@ public class MultiModeRecipeLogic extends MultipleRecipesLogic implements IThrea
             recipe.postWorking(machine);
         } catch (Throwable ignored) {}
         try {
-            if (!RecipeRunnerHelper.handleRecipeOutput(machine, recipe)) {
-                diag.reject("出料失败（输出仓放不下/被拒）: " + recipe.getId(), recipe, null);
-            }
+            RecipeRunnerHelper.handleRecipeOutput(machine, recipe);
         } catch (Throwable ignored) {}
     }
 
@@ -404,10 +420,6 @@ public class MultiModeRecipeLogic extends MultipleRecipesLogic implements IThrea
         return !originalActive();
     }
 
-    public String diagnosticDetail() {
-        return diag.detail();
-    }
-
     public List<BatchView> snapshotBatches() {
         if (originalActive()) {
             return List.of();
@@ -457,17 +469,29 @@ public class MultiModeRecipeLogic extends MultipleRecipesLogic implements IThrea
         try {
             var found = OptimizedRecipeSearch.collectCandidates(domainHost, domainCtx,
                     type.getLookup().getLookup(), this::acceptsCandidate);
-            var filtered = new ArrayList<GTRecipe>(found.size());
-            for (GTRecipe recipe : found) {
-                if (acceptsType(recipe, type)) filtered.add(recipe);
-            }
-            built = filtered;
+            // collectCandidates 每次返回独立的结果。只有需要剔除其它类型时才复制。
+            built = filterByType(found, type);
         } catch (Throwable ignored) {
             built = List.of();
         }
         return domainCandidateCache.set(tick, type, built);
     }
 
+    private List<GTRecipe> filterByType(List<GTRecipe> found, GTRecipeType type) {
+        for (int i = 0; i < found.size(); i++) {
+            if (acceptsType(found.get(i), type)) continue;
+            var filtered = new ArrayList<GTRecipe>(found.size() - 1);
+            for (int j = 0; j < i; j++) filtered.add(found.get(j));
+            for (int j = i + 1; j < found.size(); j++) {
+                GTRecipe recipe = found.get(j);
+                if (acceptsType(recipe, type)) filtered.add(recipe);
+            }
+            return filtered;
+        }
+        return found;
+    }
+
+    @Override
     public List<GTRecipe> meCachedCandidates(GTRecipeType type) {
         long tick = machine.self() == null ? Long.MIN_VALUE : machine.self().getOffsetTimer();
         List<GTRecipe> hit = meCandidateCache.get(tick, type);
@@ -478,35 +502,27 @@ public class MultiModeRecipeLogic extends MultipleRecipesLogic implements IThrea
     }
 
     private List<GTRecipe> collectMeCandidates(GTRecipeType type) {
-        Map<String, GTRecipe> recipes = new LinkedHashMap<>();
-        if (machine.self() instanceof IMultiController controller) {
-            for (GTRecipe recipe : expandedRecipes(controller)) {
-                addCandidate(recipes, recipe, type);
+        if (!(machine.self() instanceof IMultiController controller) || !controller.isFormed()) return List.of();
+        Map<String, GTRecipe> recipes = null;
+        for (IMultiPart part : controller.getParts()) {
+            if (!(part instanceof MERecipePatternBufferPartMachine auto)) continue;
+            List<GTRecipe> published;
+            try {
+                published = UnifiedPatternRecipes.publishedRecipes(auto);
+            } catch (Throwable ignored) {
+                // 单个部件读取失败不影响其它部件
+                continue;
             }
+            if (published.isEmpty()) continue;
+            if (recipes == null) recipes = new LinkedHashMap<>();
+            for (GTRecipe recipe : published) addCandidate(recipes, recipe, type);
         }
-        return new ArrayList<>(recipes.values());
+        return recipes == null ? List.of() : new ArrayList<>(recipes.values());
     }
 
     protected void addCandidate(Map<String, GTRecipe> recipes, GTRecipe recipe, GTRecipeType type) {
         if (recipe != null && !recipe.isFuel() && acceptsType(recipe, type)) {
             recipes.putIfAbsent(UnifiedPatternRecipes.key(recipe), recipe);
         }
-    }
-
-    private static List<GTRecipe> expandedRecipes(IMultiController controller) {
-        if (controller == null || !controller.isFormed()) {
-            return List.of();
-        }
-        List<GTRecipe> out = new ArrayList<>();
-        for (IMultiPart part : controller.getParts()) {
-            if (part instanceof MERecipePatternBufferPartMachine auto) {
-                try {
-                    out.addAll(UnifiedPatternRecipes.publishedRecipes(auto));
-                } catch (Throwable ignored) {
-                    // 单个部件读取失败不影响其它部件
-                }
-            }
-        }
-        return out;
     }
 }

@@ -1,14 +1,11 @@
 package com.gtladd.gtladditions.common.machine.multiblock.controller
 
-import org.gtlcore.gtlcore.api.machine.ISuspendableMachine
 import org.gtlcore.gtlcore.api.machine.multiblock.ParallelMachine
-import org.gtlcore.gtlcore.api.machine.trait.ILockRecipe
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeStatus
 import org.gtlcore.gtlcore.api.recipe.RecipeMultiplierTracker
 import org.gtlcore.gtlcore.api.recipe.RecipeResult
 import org.gtlcore.gtlcore.api.recipe.RecipeResult.fail
-import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper.handleRecipeOutput
 import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper.matchRecipe
 import org.gtlcore.gtlcore.common.data.GTLRecipeModifiers
 import org.gtlcore.gtlcore.integration.monitor.IMonitorRecipeInputs
@@ -34,6 +31,7 @@ import com.gtladd.gtladditions.api.machine.IEnergyMachine
 import com.gtladd.gtladditions.api.machine.IRecipeSearchProvider
 import com.gtladd.gtladditions.api.machine.IThreadMachine
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
+import com.gtladd.gtladditions.api.machine.logic.finishRecipeAndContinue
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify.OverClockFactor
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify.getNoPerfectOverclock
@@ -114,6 +112,8 @@ class OreProcessorMachine(holder: IMachineBlockEntity, private val isAdvanced: B
 
     override fun getMaxParallel(): Int = if (this.isAdvanced) Int.MAX_VALUE else GTLRecipeModifiers.getHatchParallel(this)
 
+    override fun getTheoreticalParallel(): Long = getMaxParallel().toLong() * getThreads().coerceAtLeast(1)
+
     override fun getThreads(): Int = opHatch?.let { hatch ->
         when (hatch.firstTier) {
             3 -> if (isAdvanced) 144 else 10
@@ -121,12 +121,11 @@ class OreProcessorMachine(holder: IMachineBlockEntity, private val isAdvanced: B
             1 -> if (isAdvanced) 96 else 6
             else -> if (isAdvanced) 72 else 4
         }
-    } ?: 0
+    } ?: if (isAdvanced) 64 else 0
 
     class OreProcessorRecipeLogic(private val opMachine: OreProcessorMachine) :
         RecipeLogic(opMachine),
         IRecipeStatus,
-        ILockRecipe,
         IMonitorRecipeInputs {
         override fun monitorInputs(): ListTag = monitorInputsOf()
 
@@ -144,7 +143,7 @@ class OreProcessorMachine(holder: IMachineBlockEntity, private val isAdvanced: B
             val ctx = opMachine.getActiveSearchContext()
             if (opMachine.opHatch == null) {
                 if (opMachine.isAdvanced) {
-                    opMachine.getFastMultipleRecipe(::findAndModifyRecipe, 64, 20, ctx)?.let { return handleRecipe(it) }
+                    opMachine.getFastMultipleRecipe(::findAndModifyRecipe, opMachine.getThreads(), 20, ctx)?.let { return handleRecipe(it) }
                 } else {
                     (lastOriginRecipe ?: findOptimized())?.let { recipe ->
                         if (!opMachine.isAdvanced && !opMachine.muffler?.isFrontFaceFree!!) return false
@@ -178,13 +177,7 @@ class OreProcessorMachine(holder: IMachineBlockEntity, private val isAdvanced: B
 
         private val getOverClock: OverClockFactor get() = if (opMachine.opHatch?.matchAll == true) getPerfectOverclock() else getNoPerfectOverclock()
 
-        private val getMachineThread: Int get() =
-            when (opMachine.opHatch!!.firstTier) {
-                3 -> if (opMachine.isAdvanced) 144 else 10
-                2 -> if (opMachine.isAdvanced) 128 else 8
-                1 -> if (opMachine.isAdvanced) 96 else 6
-                else -> if (opMachine.isAdvanced) 72 else 4
-            }
+        private val getMachineThread: Int get() = opMachine.getThreads()
 
         private val getRecipeChance: Int get() = opMachine.opHatch!!.secondTier + 1
 
@@ -265,18 +258,7 @@ class OreProcessorMachine(holder: IMachineBlockEntity, private val isAdvanced: B
         }
 
         override fun onRecipeFinish() {
-            opMachine.afterWorking()
-            lastRecipe?.let { handleRecipeOutput(opMachine, it) }
-            if (machine is ISuspendableMachine) {
-                val ism = machine as ISuspendableMachine
-                if (ism.`gtlcore$isSuspendAfterFinish`()) {
-                    this.status = Status.SUSPEND
-                    ism.`gtlcore$setSuspendAfterFinish`(false)
-                } else {
-                    if (opMachine.withSearchContext { handleGTRecipe() }) return
-                    status = Status.IDLE
-                }
-            }
+            if (finishRecipeAndContinue { opMachine.withSearchContext { handleGTRecipe() } }) return
             progress = 0
             duration = 0
         }

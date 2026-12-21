@@ -20,9 +20,8 @@ open class ThreadedMultipleRecipesLogic(
     private var reduceDuration = 1.0
 
     fun createFallback(): RecipeLogic {
-        val logic = fallback?.invoke() ?: object : MultipleRecipesLogic(gtlAddMachine) {
-            override fun updateTickSubscription() {}
-        }
+        val logic = fallback?.invoke() ?: MultipleRecipesLogic(gtlAddMachine)
+        logic.markDrivenByOwner()
         logic.setReduction(reduceEUt, reduceDuration)
         fallbackLogic = logic
         return logic

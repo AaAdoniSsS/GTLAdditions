@@ -3,6 +3,8 @@ package com.gtladd.gtladditions.api.guide
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.texture.AbstractTexture
 import net.minecraft.resources.ResourceLocation
+import net.minecraftforge.api.distmarker.Dist
+import net.minecraftforge.api.distmarker.OnlyIn
 
 import com.mojang.blaze3d.platform.GlStateManager
 import guideme.document.LytRect
@@ -32,6 +34,8 @@ private const val SUPER_SAMPLE = 4
 
 class LytLatex(private val latexExpression: String) : LytBlock(), InteractiveElement {
     private var texture = GuidePageTexture.missing()
+
+    @field:OnlyIn(Dist.CLIENT)
     private var mipmapped: AbstractTexture? = null
 
     init {
@@ -68,6 +72,7 @@ class LytLatex(private val latexExpression: String) : LytBlock(), InteractiveEle
         }
     }
 
+    @OnlyIn(Dist.CLIENT)
     private fun enableMipmaps(tex: AbstractTexture) {
         if (mipmapped === tex) return
         val maxDim = maxOf(texture.size.width(), texture.size.height())
@@ -99,8 +104,10 @@ class LytLatex(private val latexExpression: String) : LytBlock(), InteractiveEle
 
     override fun onLayoutMoved(i: Int, i1: Int) = Unit
 
+    @OnlyIn(Dist.CLIENT)
     override fun renderBatch(renderContext: RenderContext, multiBufferSource: MultiBufferSource) = Unit
 
+    @OnlyIn(Dist.CLIENT)
     override fun render(context: RenderContext) {
         val gpuTexture = texture.use()
         enableMipmaps(gpuTexture)

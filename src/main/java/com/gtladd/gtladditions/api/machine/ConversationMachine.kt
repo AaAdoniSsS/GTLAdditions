@@ -1,5 +1,6 @@
 package com.gtladd.gtladditions.api.machine
 
+import org.gtlcore.gtlcore.api.machine.multiblock.IParallelInfo
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeStatus
 import org.gtlcore.gtlcore.common.data.GTLItems.CONVERSION_SIMULATE_CARD
 import org.gtlcore.gtlcore.common.data.GTLItems.FAST_CONVERSION_SIMULATE_CARD
@@ -58,6 +59,7 @@ import kotlin.math.pow
 
 open class ConversationMachine(holder: IMachineBlockEntity) :
     WorkableElectricMultiblockMachine(holder),
+    IParallelInfo,
     IMachineModifyDrops {
 
     protected var bcHatch: MEBlockConversationHatch? = null
@@ -77,6 +79,10 @@ open class ConversationMachine(holder: IMachineBlockEntity) :
     var parallel = 0L
 
     private fun filter(stack: ItemStack) = stack.`is`(CARD_1) || stack.`is`(CARD_2) || stack.`is`(CARD_3)
+
+    override fun getTheoreticalParallel(): Long = if (isFormed) parallel else 0L
+
+    override fun getActualParallel(): Long = if (isFormed && recipeLogic.isWorking) parallel else 0L
 
     protected fun getCircuit() = IntCircuitBehaviour.getCircuitConfiguration(busHatch?.circuitInventory?.getStackInSlot(0) ?: ItemStack.EMPTY)
 
