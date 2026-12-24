@@ -1,8 +1,8 @@
 plugins {
-    id "dev.architectury.loom" version "1.6-SNAPSHOT"
+    id "dev.architectury.loom" version "1.11.458"
     id "maven-publish"
     id "com.diffplug.spotless" version "6.25.0"
-    id 'org.jetbrains.kotlin.jvm' version "2.0.21"
+    id 'org.jetbrains.kotlin.jvm' version "2.1.21"
 }
 
 base {
@@ -86,6 +86,9 @@ repositories {
     maven { // Ad Astra
         url "https://maven.teamresourceful.com/repository/maven-public/"
     }
+    maven { // Kotlin for Forge
+        url "https://thedarkcolour.github.io/KotlinForForge/"
+    }
 }
 
 dependencies {
@@ -104,12 +107,9 @@ dependencies {
     modCompileOnly("curse.maven:emi-580555:6420945") { transitive = false }
 
     modImplementation("com.gregtechceu.gtceu:gtceu-$project.minecraft_version:$project.gtceu_version") { transitive = false }
-    modImplementation("com.lowdragmc.ldlib:ldlib-forge-$project.minecraft_version:$project.ldlib_version") { transitive = false }
     modImplementation("com.tterrag.registrate:Registrate:$project.registrate_version")
     modImplementation("curse.maven:kubejs-238086:5012072")
     modImplementation("curse.maven:rhino-416294:6186971")
-
-    modImplementation("curse.maven:jade-324717:6855440")
 
     // Mixin Extras
     implementation(annotationProcessor("io.github.llamalad7:mixinextras-common:$project.mixinextras_version"))
@@ -118,8 +118,6 @@ dependencies {
     // lombok
     compileOnly 'org.projectlombok:lombok:1.18.30'
     annotationProcessor 'org.projectlombok:lombok:1.18.30'
-
-    modImplementation('curse.maven:applied-energistics-2-223794:7148487')
 
     modImplementation("dev.architectury:architectury-forge:${project.architectury_version}")
     modImplementation("dev.toma.configuration:configuration-forge-$project.minecraft_version:$project.configuration_version")
@@ -133,21 +131,46 @@ dependencies {
 
     modImplementation("dev:gtmthings-1.3.5.b")
     modImplementation("dev:gtlcore-1.2.3.4-fix1")
+    modImplementation("dev:ldlib-forge-1.20.1-1.0.33.b") { transitive = false }
+    modImplementation("dev:Re-Avaritia-forged-1.20.1-1.3.8.3")
+    modImplementation("dev:appliedenergistics2-forge-15.4.10")
+    modImplementation("dev:Jade-1.20.1-Forge-11.13.3")
+
+    // Jar-in-jar libraries bundled by gtlcore (its jarjar metadata is dropped during Loom remap)
+    modRuntimeOnly("dev:voxel-region-engine-0.1.0")
+    modRuntimeOnly("dev:voxel-region-forge-adapter-1.20.1-0.1.0")
+    modRuntimeOnly("dev:cgse-engine-0.5.0")
 
     modImplementation("curse.maven:glodium-957920:5006780")
-    modImplementation("curse.maven:ex-pattern-provider-892005:7144417")
+    modImplementation("curse.maven:ex-pattern-provider-892005:8615273")
     modImplementation("curse.maven:guideme-1173950:7127447")
     modImplementation("curse.maven:building-gadgets-298187:6850495")
+    modRuntimeOnly("curse.maven:ae2wtlib-459929:7251206")
+    modRuntimeOnly("curse.maven:cloth-config-348521:5729105")
+    modRuntimeOnly("curse.maven:curios-forge-309927:6418456")
+    modRuntimeOnly("curse.maven:mae2-1028068:6751148")
+    modRuntimeOnly("curse.maven:TravelAnchors-413234:4683662")
+    modRuntimeOnly("curse.maven:laserio-uel-1168178:8405834")
+    modRuntimeOnly("curse.maven:packet-fixer-forge-689467:6195870")
 
     modImplementation("org.moddingx:LibX:1.20.1-5.0.1")
 
-    // ftb-chunk
     modImplementation("curse.maven:ftb-chunks-314906:5378090"){ transitive = false }
     modRuntimeOnly("curse.maven:ftb-library-404465:5567591"){ transitive = false }
     modImplementation("curse.maven:ftb-teams-404468:5267190"){ transitive = false }
+    modRuntimeOnly("curse.maven:ftb-ultimine-forge-386134:7880472"){ transitive = false }
+
+    modRuntimeOnly("curse.maven:ad-astra-rocketed-996980:5245376")
+    modRuntimeOnly("thedarkcolour:kfflang:4.12.0")
+    modRuntimeOnly("thedarkcolour:kfflib:4.12.0")
+    modRuntimeOnly("thedarkcolour:kffmod:4.12.0")
+    forgeRuntimeLibrary("org.jetbrains.kotlin:kotlin-reflect:2.1.21")
 
     implementation(include("org.scilab.forge:jlatexmath:1.0.7"))
     implementation(include("org.agrona:agrona:2.6.0"))
+    // `include` only jar-in-jars these into the built mod; expose them as Forge runtime libraries for dev.
+    forgeRuntimeLibrary("org.scilab.forge:jlatexmath:1.0.7")
+    forgeRuntimeLibrary("org.agrona:agrona:2.6.0")
 }
 
 processResources {
