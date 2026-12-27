@@ -48,12 +48,12 @@ import com.gtladd.gtladditions.common.machine.GTLAddMachines.VIENTIANE_TRANSCEIP
 import com.gtladd.gtladditions.common.machine.multiblock.MultiBlockMachine.BIOSPHERE_III
 import com.gtladd.gtladditions.common.machine.multiblock.MultiBlockMachine.BIOSPHERE_III_MODULE
 import com.gtladd.gtladditions.common.machine.multiblock.MultiBlockMachine.CATALYTIC_CASCADE_ARRAY
-import com.gtladd.gtladditions.common.machine.multiblock.MultiBlockMachine.FLOATING_LIGHT_DEEP_SPACE_INDUSTRIAL_VESSEL
 import com.gtladd.gtladditions.common.machine.multiblock.MultiBlockMachine.FLOATING_LIGHT_DEEP_SPACE_INDUSTRIAL_VESSEL_MODULE_1
 import com.gtladd.gtladditions.common.machine.multiblock.MultiBlockMachine.FLOATING_LIGHT_DEEP_SPACE_INDUSTRIAL_VESSEL_MODULE_2
 import com.gtladd.gtladditions.common.machine.multiblock.MultiBlockMachine.FLOATING_LIGHT_DEEP_SPACE_INDUSTRIAL_VESSEL_MODULE_3
 import com.gtladd.gtladditions.common.machine.multiblock.MultiBlockMachine.FLOATING_LIGHT_DEEP_SPACE_INDUSTRIAL_VESSEL_MODULE_4
 import com.gtladd.gtladditions.common.machine.multiblock.MultiBlockMachine.FLOATING_LIGHT_DEEP_SPACE_INDUSTRIAL_VESSEL_MODULE_5
+import com.gtladd.gtladditions.common.machine.multiblock.MultiBlockMachine.FLOATING_LIGHT_DEEP_SPACE_INDUSTRIAL_VESSEL_NEW
 import com.gtladd.gtladditions.common.machine.multiblock.MultiBlockMachine.FRACTAL_MANIPULATOR
 import com.gtladd.gtladditions.common.machine.multiblock.MultiBlockMachine.FUXI_BAGUA_HEAVEN_FORGING_FURNACE
 import com.gtladd.gtladditions.common.machine.multiblock.MultiBlockMachine.HYPERDIMENSIONAL_ENERGY_CONCETRATOR
@@ -339,7 +339,7 @@ object NewMachineRecipe2 {
             .inputFluids(UUMatter.getFluid(560000))
             .inputFluids(Ytterbium178.getFluid(8192))
             .inputFluids(CosmicComputingMixture.getFluid(320000))
-            .outputItems(FLOATING_LIGHT_DEEP_SPACE_INDUSTRIAL_VESSEL)
+            .outputItems(FLOATING_LIGHT_DEEP_SPACE_INDUSTRIAL_VESSEL_NEW)
             .EUt(VA[UXV].toLong()).duration(7200)
             .stationResearch {
                 it.researchStack(DYSON_SPHERE.asStack())

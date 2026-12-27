@@ -12,6 +12,8 @@ import org.gtlcore.gtlcore.common.data.GTLMaterials.*
 import org.gtlcore.gtlcore.common.data.GTLRecipeModifiers
 import org.gtlcore.gtlcore.common.data.GTLRecipeTypes.*
 import org.gtlcore.gtlcore.common.data.machines.structure.AdvancedMultiBlockMachineStructureA
+import org.gtlcore.gtlcore.utils.LampPatternHelper
+import org.gtlcore.gtlcore.utils.StairsPatternHelper
 
 import com.gregtechceu.gtceu.GTCEu
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper
@@ -23,6 +25,7 @@ import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility.*
 import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMachine
 import com.gregtechceu.gtceu.api.pattern.FactoryBlockPattern
 import com.gregtechceu.gtceu.api.pattern.Predicates.*
+import com.gregtechceu.gtceu.api.pattern.util.RelativeDirection
 import com.gregtechceu.gtceu.api.recipe.GTRecipe
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType
 import com.gregtechceu.gtceu.common.data.GCyMBlocks.*
@@ -52,6 +55,8 @@ import com.gtladd.gtladditions.common.machine.multiblock.controller.bs.Biosphere
 import com.gtladd.gtladditions.common.machine.multiblock.controller.df.*
 import com.gtladd.gtladditions.common.machine.multiblock.controller.fl.FloatingLightController
 import com.gtladd.gtladditions.common.machine.multiblock.controller.fl.FloatingLightModule
+import com.gtladd.gtladditions.common.machine.multiblock.controller.fl.FloatingLightNewController
+import com.gtladd.gtladditions.common.machine.multiblock.structure.FuguangSleek48Pattern
 import com.gtladd.gtladditions.common.machine.multiblock.structure.MultiBlockStructureA
 import com.gtladd.gtladditions.common.machine.multiblock.structure.MultiBlockStructureB
 import com.gtladd.gtladditions.common.recipe.GTLAddRecipesTypes
@@ -1163,9 +1168,9 @@ object MultiBlockMachine {
         )
         .register()
 
-    val FLOATING_LIGHT_DEEP_SPACE_INDUSTRIAL_VESSEL: MultiblockMachineDefinition = REGISTRATE.multiblock("floating_light_deep_space_industrial_vessel", ::FloatingLightController)
+    val FLOATING_LIGHT_DEEP_SPACE_INDUSTRIAL_VESSEL_OLD: MultiblockMachineDefinition = REGISTRATE.multiblock("floating_light_deep_space_industrial_vessel", ::FloatingLightController)
         .nonYAxisRotation()
-        .tooltipTextKey("gtceu.machine.hold_g.tooltip.1".toComponent)
+        .tooltipTextKey("tooltip.gtladditions.abandoned".toComponent)
         .tooltipBuilder(GTLAddMachines.GTLAdd_ADD)
         .appearanceBlock(DIMENSIONALLY_TRANSCENDENT_CASING)
         .pattern {
@@ -1400,7 +1405,7 @@ object MultiBlockMachine {
         Function {
             return@Function object : FloatingLightModule(it) {
                 override val multiRecipeTypes: Array<GTRecipeType> =
-                    arrayOf(ASSEMBLER_RECIPES, GTLAddRecipesTypes.SuperFactoryMk4Type_1, GTLAddRecipesTypes.SuperFactoryMk4Type_2)
+                    arrayOf(ASSEMBLER_RECIPES, GTLAddRecipesTypes.SuperFactoryMk4Type_1, GTLAddRecipesTypes.SuperFactoryMk4Type_2, ELECTRIC_IMPLOSION_COMPRESSOR_RECIPES)
             }
         }
     )
@@ -1413,6 +1418,7 @@ object MultiBlockMachine {
         .tooltipTextRecipeTypes(ASSEMBLER_RECIPES)
         .tooltipTextMultiRecipeType(PRECISION_ASSEMBLER_RECIPES, CIRCUIT_ASSEMBLER_RECIPES)
         .tooltipTextMultiRecipeType(ARC_FURNACE_RECIPES, CANNER_RECIPES, LIGHTNING_PROCESSOR_RECIPES)
+        .tooltipTextRecipeTypes(ELECTRIC_IMPLOSION_COMPRESSOR_RECIPES)
         .tooltipBuilder(GTLAddMachines.GTLAdd_ADD)
         .recipeType(CANNER_RECIPES)
         .recipeType(ARC_FURNACE_RECIPES)
@@ -1420,6 +1426,7 @@ object MultiBlockMachine {
         .recipeType(ASSEMBLER_RECIPES)
         .recipeType(PRECISION_ASSEMBLER_RECIPES)
         .recipeType(CIRCUIT_ASSEMBLER_RECIPES)
+        .recipeType(ELECTRIC_IMPLOSION_COMPRESSOR_RECIPES)
         .appearanceBlock(DIMENSIONALLY_TRANSCENDENT_CASING)
         .pattern {
             MultiBlockStructureB.FLOATING_LIGHT_DEEP_SPACE_INDUSTRIAL_VESSEL_MODULE_STRUCTURE
@@ -1797,6 +1804,55 @@ object MultiBlockMachine {
                 .build()
         }
         .workableCasingRenderer(GTLCore.id("block/molecular_casing"), GTCEu.id("block/multiblock/fusion_reactor"))
+        .register()
+
+    val FLOATING_LIGHT_DEEP_SPACE_INDUSTRIAL_VESSEL_NEW: MultiblockMachineDefinition = REGISTRATE.multiblock("floating_light_deep_space_industrial-vessel", ::FloatingLightNewController)
+        .nonYAxisRotation()
+        .tooltipTextKey("gtceu.machine.hold_g.tooltip.1".toComponent)
+        .tooltipBuilder(GTLAddMachines.GTLAdd_ADD)
+        .appearanceBlock(DIMENSIONALLY_TRANSCENDENT_CASING)
+        .pattern {
+            FuguangSleek48Pattern.STRUCTURE
+                .where(
+                    "A",
+                    blocks(DIMENSIONALLY_TRANSCENDENT_CASING.get())
+                        .or(diffAbilities(listOf(IMPORT_FLUIDS), listOf(IMPORT_ITEMS)).setMaxGlobalLimited(1))
+                        .or(abilities(INPUT_ENERGY).setExactLimit(1))
+                )
+                .where("B", blocks("gtlcore:naquadah_alloy_casing".getBlock))
+                .where("C", blocks("gtlcore:molecular_casing".getBlock))
+                .where("D", blocks("kubejs:dimensional_bridge_casing".getBlock))
+                .where("b", blocks("gtlcore:super_cooler_component".getBlock))
+                .where("c", LampPatternHelper.predicate(DyeColor.LIGHT_BLUE, false, true, true, true))
+                .where("E", blocks("gtlcore:dimensionally_transcendent_casing".getBlock))
+                .where("F", blocks("gtlcore:dimension_injection_casing".getBlock))
+                .where("G", blocks("gtlcore:sps_casing".getBlock))
+                .where("H", blocks("gtceu:heat_vent".getBlock))
+                .where("I", blocks("gtlcore:advanced_stellar_containment_casing".getBlock))
+                .where("J", blocks("gtceu:mithril_frame".getBlock))
+                .where("K", blocks("gtceu:vibranium_frame".getBlock))
+                .where("L", blocks("ae2:quartz_vibrant_glass".getBlock))
+                .where("M", LampPatternHelper.predicate(DyeColor.WHITE, false, true, true, true))
+                .where("N", blocks("minecraft:lectern".getBlock))
+                .where("O", blocks("minecraft:lever".getBlock))
+                .where("P", controller(blocks(it.get())))
+                .where("Q", blocks("gtlcore:compressed_fusion_coil_mk2".getBlock))
+                .where("R", blocks("gtlcore:hyper_core".getBlock))
+                .where("S", StairsPatternHelper.predicate("minecraft:polished_deepslate_stairs".getBlock, RelativeDirection.BACK, false))
+                .where("T", blocks("minecraft:polished_deepslate_wall".getBlock))
+                .where("U", StairsPatternHelper.predicate("minecraft:polished_deepslate_stairs".getBlock, RelativeDirection.RIGHT, false))
+                .where("V", StairsPatternHelper.predicate("minecraft:polished_deepslate_stairs".getBlock, RelativeDirection.LEFT, false))
+                .where("W", fluids("minecraft:lava".getFluid))
+                .where("X", fluids("kubejs:gelid_cryotheum".getFluid))
+                .where("Y", blocks("gtceu:laminated_glass".getBlock))
+                .where("Z", blocks("gtceu:uhv_ultimate_battery".getBlock))
+                .where("a", blocks("gtlcore:ultimate_stellar_containment_casing".getBlock))
+                .build()
+        }
+        .workableCasingRenderer(
+            GTLCore.id("block/casings/dimensionally_transcendent_casing"),
+            GTCEu.id("block/multiblock/cosmos_simulation")
+        )
         .register()
 
     @JvmStatic

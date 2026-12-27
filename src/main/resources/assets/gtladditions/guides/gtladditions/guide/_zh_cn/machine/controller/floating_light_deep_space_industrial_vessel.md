@@ -5,7 +5,7 @@ navigation:
   parent: controller/multiblock_controller.md
   position: 10
 item_ids:
-  - floating_light_deep_space_industrial_vessel
+  - floating_light_deep_space_industrial-vessel
   - floating_light_deep_space_industrial_vessel_module_1
   - floating_light_deep_space_industrial_vessel_module_2
   - floating_light_deep_space_industrial_vessel_module_3
@@ -26,7 +26,7 @@ item_ids:
 
     <BlockImage id = "floating_light_deep_space_industrial_vessel_module_5" scale = "3"/>
 
-    <BlockImage id = "floating_light_deep_space_industrial_vessel" scale = "6"/>
+    <BlockImage id = "floating_light_deep_space_industrial-vessel" scale = "6"/>
 </Row>
 
 * 浮光号深空工业舰下辖的五种高度集成化的工业模块能以极其高效的方式处理配方

@@ -22,6 +22,7 @@ import com.gtladd.gtladditions.common.ForgeEvent;
 import com.gtladd.gtladditions.common.data.GTLAddCreativeModeTabs;
 import com.gtladd.gtladditions.common.machine.GTLAddMachines;
 import com.gtladd.gtladditions.common.recipe.GTLAddRecipesTypes;
+import com.gtladd.gtladditions.common.register.GTLAddBlocks;
 import com.gtladd.gtladditions.common.register.GTLAddMaterial;
 import com.gtladd.gtladditions.config.ConfigHolder;
 
@@ -44,6 +45,7 @@ public class GTLAdditions {
         modEventBus.addListener(this::addMaterialRegistries);
         modEventBus.addListener(this::addMaterials);
         GTLAddRegistration.REGISTRATE.registerEventListeners(modEventBus);
+        GTLAddBlocks.register(modEventBus);
         modEventBus.addGenericListener(GTRecipeType.class, this::registerRecipeTypes);
         modEventBus.addGenericListener(MachineDefinition.class, this::registerMachines);
     }

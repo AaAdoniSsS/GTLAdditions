@@ -110,5 +110,9 @@ abstract class FloatingLightModule(holder: IMachineBlockEntity) :
 
     override fun getHostType() = FloatingLightController::class.java
 
-    override fun getHostScanPositions(): Array<BlockPos> = calculatePossibleHostPositions(pos)
+    // 模块不知道宿主是哪台；旧机候选在前，新机候选追加在后，重连时两种都要能找到。
+    override fun getHostScanPositions(): Array<BlockPos> = (
+        calculatePossibleHostPositions(pos).asList() +
+            FloatingLightNewPosHelper.calculatePossibleHostPositions(pos).asList()
+        ).toTypedArray()
 }

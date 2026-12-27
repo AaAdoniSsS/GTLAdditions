@@ -42,7 +42,7 @@ import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 
 import java.util.function.Consumer
 
-class FloatingLightController(holder: IMachineBlockEntity) :
+open class FloatingLightController(holder: IMachineBlockEntity) :
     WorkableElectricMultiblockMachine(holder),
     IModularMachineHost<FloatingLightController>,
     IMachineLife {
