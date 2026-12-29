@@ -1,5 +1,6 @@
 package com.gtladd.gtladditions.utils
 
+import org.gtlcore.gtlcore.api.machine.ISuspendableMachine
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine
 import org.gtlcore.gtlcore.api.recipe.RecipeResult.fail
 import org.gtlcore.gtlcore.api.recipe.RecipeResult.of
@@ -8,8 +9,10 @@ import org.gtlcore.gtlcore.api.recipe.RecipeRunnerHelper
 import com.gregtechceu.gtceu.api.capability.recipe.FluidRecipeCapability
 import com.gregtechceu.gtceu.api.capability.recipe.IO
 import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability
+import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine
 import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine
 import com.gregtechceu.gtceu.api.machine.multiblock.WorkableMultiblockMachine
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic
 import com.gregtechceu.gtceu.common.item.IntCircuitBehaviour.getCircuitConfiguration
 import com.gregtechceu.gtceu.common.machine.multiblock.part.ItemBusPartMachine
 import com.gregtechceu.gtceu.data.recipe.builder.GTRecipeBuilder
@@ -28,6 +31,24 @@ import it.unimi.dsi.fastutil.objects.Object2LongMaps
 import it.unimi.dsi.fastutil.objects.ObjectArrayList
 
 object MachineUtil {
+
+    fun RecipeLogic.finishRecipeAndContinue(afterOutput: () -> Unit = {}, continueSearch: () -> Boolean): Boolean {
+        val logicMachine = this.machine as IRecipeLogicMachine
+        getLastRecipe()?.let { RecipeRunnerHelper.handleRecipeOutput(logicMachine, it) }
+        afterOutput()
+        if (logicMachine is ISuspendableMachine) {
+            val ism = logicMachine as ISuspendableMachine
+            if (ism.`gtlcore$isSuspendAfterFinish`()) {
+                status = RecipeLogic.Status.SUSPEND
+                ism.`gtlcore$setSuspendAfterFinish`(false)
+            } else if (continueSearch()) {
+                return true
+            } else {
+                status = RecipeLogic.Status.IDLE
+            }
+        }
+        return false
+    }
 
     fun WorkableMultiblockMachine.inputItemStack(vararg stack: ItemStack): Boolean {
         if (stack.isEmpty()) return true

@@ -12,7 +12,7 @@ import com.lowdragmc.lowdraglib.gui.widget.*
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.network.chat.Component
 
-import com.gtladd.gtladditions.api.machine.IMultipleRecipeTypeMachine
+import com.gtladd.gtladditions.api.machine.feature.IMultipleRecipeTypeMachine
 import com.gtladd.gtladditions.api.recipe.MultiGTRecipeType
 import com.gtladd.gtladditions.utils.ComponentUtil.translatable
 import com.gtladd.gtladditions.utils.MathUtil.minToInt

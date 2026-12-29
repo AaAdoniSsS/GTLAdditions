@@ -31,9 +31,8 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Component.translatable
 import net.minecraft.network.chat.HoverEvent
 
-import com.gtladd.gtladditions.api.machine.IRecipeSearchProvider
+import com.gtladd.gtladditions.api.machine.feature.IRecipeSearchProvider
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
-import com.gtladd.gtladditions.api.machine.logic.finishRecipeAndContinue
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.api.recipe.IWirelessGTRecipe
 import com.gtladd.gtladditions.api.recipe.OptimizedRecipeSearch
@@ -47,6 +46,7 @@ import com.gtladd.gtladditions.utils.GTRecipeUtils.getEU
 import com.gtladd.gtladditions.utils.GTRecipeUtils.monitorInputsOf
 import com.gtladd.gtladditions.utils.GTRecipeUtils.setEU
 import com.gtladd.gtladditions.utils.GTRecipeUtils.withSearchContext
+import com.gtladd.gtladditions.utils.MachineUtil.finishRecipeAndContinue
 import com.gtladd.gtladditions.utils.MachineUtil.inputItemStack
 import com.gtladd.gtladditions.utils.MathUtil.maxToLong
 import com.gtladd.gtladditions.utils.Registries.getItemStack
@@ -254,7 +254,14 @@ class FractalManipulator(holder: IMachineBlockEntity) :
         }
 
         override fun setupRecipe(recipe: GTRecipe) {
-            if (this.handleRecipeIO(recipe, IO.IN)) {
+            val ctx = fmMachine.getActiveSearchContext()
+            ctx?.beginOwnMutation()
+            val consumed = try {
+                this.handleRecipeIO(recipe, IO.IN)
+            } finally {
+                ctx?.endOwnMutation()
+            }
+            if (consumed) {
                 if (this.lastRecipe != null && recipe != this.lastRecipe) this.chanceCaches.clear()
                 this.bigEUt = BigDecimal.valueOf(IWirelessGTRecipe.of(recipe).wirelessEUt).toBigInteger()
                 this.eut = recipe.getEU
@@ -262,7 +269,7 @@ class FractalManipulator(holder: IMachineBlockEntity) :
                 this.status = Status.WORKING
                 this.progress = 0
                 this.duration = recipe.duration
-                fmMachine.getActiveSearchContext()?.deductRecipe(recipe) // 消耗后扣账
+                ctx?.deductRecipe(recipe) // 消耗后扣账
             }
         }
 

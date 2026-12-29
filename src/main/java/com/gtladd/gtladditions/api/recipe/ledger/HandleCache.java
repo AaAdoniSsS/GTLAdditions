@@ -6,10 +6,12 @@ import org.gtlcore.gtlcore.api.machine.trait.NotifiableCircuitItemStackHandler;
 import com.gregtechceu.gtceu.api.capability.recipe.FluidRecipeCapability;
 import com.gregtechceu.gtceu.api.capability.recipe.IRecipeHandler;
 import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability;
+import com.gregtechceu.gtceu.api.machine.trait.IRecipeHandlerTrait;
 import com.gregtechceu.gtceu.integration.ae2.slot.ExportOnlyAEFluidList;
 import com.gregtechceu.gtceu.integration.ae2.slot.ExportOnlyAEItemList;
 
 import com.lowdragmc.lowdraglib.side.fluid.FluidStack;
+import com.lowdragmc.lowdraglib.syncdata.ISubscription;
 
 import net.minecraft.world.item.ItemStack;
 
@@ -27,9 +29,13 @@ import org.jetbrains.annotations.Nullable;
 final class HandleCache {
 
     static final byte K_CATALYST = 0, K_STOCKING = 1, K_ME_MAP = 2, K_PLAIN = 3;
+    static final long SOURCE_ABSENT = -1L;
+    static final long SOURCE_UNKNOWN = -2L;
 
     final IRecipeHandler<?> handler;
     final boolean fluid;
+    @Nullable
+    ISubscription subscription;
     byte subkind;
     @Nullable
     IGrid grid;
@@ -40,15 +46,25 @@ final class HandleCache {
     @Nullable
     ObjectArrayList<ContentEntry> list;
 
-    HandleCache(IRecipeHandler<?> handler, boolean fluid) {
+    HandleCache(LedgerSnapshot snapshot, IRecipeHandler<?> handler, boolean fluid) {
         this.handler = handler;
         this.fluid = fluid;
+        if (handler instanceof IRecipeHandlerTrait<?> trait) {
+            subscription = trait.addChangedListener(snapshot::onSourceChanged);
+        }
     }
 
-    void refresh(long v) {
-        if (version == v && list != null) return;
+    void close() {
+        if (subscription != null) {
+            subscription.unsubscribe();
+            subscription = null;
+        }
+    }
+
+    void refresh(long v, boolean force) {
+        if (!force && version == v && list != null) return;
         version = v;
-        if (list == null) {
+        if (force || list == null) {
             resolveClass();
             changed = true;
             list = build();
@@ -202,6 +218,63 @@ final class HandleCache {
     }
 
     ObjectArrayList<ContentEntry> build() {
+        var out = buildEntries();
+        for (var e : out) e.sourceHandle = this;
+        return out;
+    }
+
+    long readActual(ContentEntry target) {
+        if (subkind == K_STOCKING) return SOURCE_UNKNOWN;
+        int sameIdentity = 0;
+        var cached = list;
+        if (cached != null) {
+            for (var e : cached) {
+                if (e.identityKey.equals(target.identityKey)) sameIdentity++;
+            }
+        }
+        if (sameIdentity != 1) return SOURCE_UNKNOWN;
+        if (fluid) {
+            if (subkind == K_ME_MAP) {
+                for (var fs : ((IOptimizedMEList) handler).getMEFluidList()) {
+                    if (fs == null || fs.isEmpty()) continue;
+                    if (AEFluidKey.of(fs.getFluid(), fs.getTag()).equals(target.identityKey)) {
+                        return fs.getAmount();
+                    }
+                }
+                return SOURCE_ABSENT;
+            }
+            for (var o : handler.getContents()) {
+                if (!(o instanceof FluidStack fs) || fs.isEmpty()) continue;
+                if (AEFluidKey.of(fs.getFluid(), fs.getTag()).equals(target.identityKey)) {
+                    return fs.getAmount();
+                }
+            }
+            return SOURCE_ABSENT;
+        }
+        if (subkind == K_ME_MAP) {
+            var map = ((IOptimizedMEList) handler).getMEItemMap();
+            if (map != null) {
+                for (var e0 : Object2LongMaps.fastIterable(map)) {
+                    var st = e0.getKey();
+                    if (st == null || st.isEmpty()) continue;
+                    if (AEItemKey.of(st).equals(target.identityKey)) return e0.getLongValue();
+                }
+            }
+            return SOURCE_ABSENT;
+        }
+        for (var o : handler.getContents()) {
+            if (!(o instanceof ItemStack st) || st.isEmpty()) continue;
+            if (AEItemKey.of(st).equals(target.identityKey)) return st.getCount();
+        }
+        return SOURCE_ABSENT;
+    }
+
+    void removeCached(ContentEntry entry) {
+        var cached = list;
+        if (cached != null) cached.remove(entry);
+    }
+
+    private ObjectArrayList<ContentEntry> buildEntries() {
         var out = new ObjectArrayList<ContentEntry>();
         if (fluid) {
             switch (subkind) {

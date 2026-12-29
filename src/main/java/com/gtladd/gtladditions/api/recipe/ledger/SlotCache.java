@@ -22,21 +22,48 @@ import java.util.List;
 @SuppressWarnings("all")
 final class SlotCache {
 
-    long version = -1;
     final ObjectOpenHashSet<AEItemKey> realItemKeys = new ObjectOpenHashSet<>();
     final ObjectOpenHashSet<AEFluidKey> realFluidKeys = new ObjectOpenHashSet<>();
     @Nullable
     ObjectArrayList<ContentEntry> list;
+    @Nullable
+    IMERecipeHandler<?, ?> sourceItemHandler;
+    @Nullable
+    IMERecipeHandler<?, ?> sourceFluidHandler;
+    int sourceSlot = -1;
+    @Nullable
+    Object sourceSlotIdentity;
+    long sourceSlotRevision = Long.MIN_VALUE;
+
+    void close() {
+        sourceItemHandler = null;
+        sourceFluidHandler = null;
+        sourceSlot = -1;
+        sourceSlotIdentity = null;
+        sourceSlotRevision = Long.MIN_VALUE;
+    }
 
     @NotNull
-    ObjectArrayList<ContentEntry> refresh(long v, @Nullable IMERecipeHandler<?, ?> itemHandler,
+    ObjectArrayList<ContentEntry> refresh(@Nullable IMERecipeHandler<?, ?> itemHandler,
                                           @Nullable IMERecipeHandler<?, ?> fluidHandler, int slot,
                                           @Nullable Int2ObjectMap<?> itemLimits,
                                           @Nullable Int2ObjectMap<?> fluidLimits,
-                                          @Nullable MEPatternBufferPartMachineBase buffer) {
-        if (version == v && list != null) return list;
-        version = v;
-        if (list == null || !refreshInPlace(itemHandler, fluidHandler, slot, itemLimits, fluidLimits, buffer)) {
+                                          @Nullable MEPatternBufferPartMachineBase buffer,
+                                          @Nullable Object slotSource, boolean force) {
+        boolean sameSource = sourceItemHandler == itemHandler && sourceFluidHandler == fluidHandler && sourceSlot == slot;
+        sourceItemHandler = itemHandler;
+        sourceFluidHandler = fluidHandler;
+        sourceSlot = slot;
+        Object slotIdentity = slotSource instanceof PatternSlotRevision ? slotSource : null;
+        long slotRevision = Long.MIN_VALUE;
+        if (slotIdentity instanceof PatternSlotRevision revision) slotRevision = revision.getSlotRevision();
+        if (!force && list != null && sameSource && slotIdentity != null &&
+                slotIdentity == sourceSlotIdentity && slotRevision == sourceSlotRevision) {
+            return list;
+        }
+        sourceSlotIdentity = slotIdentity;
+        sourceSlotRevision = slotRevision;
+        if (force || list == null || !refreshInPlace(itemHandler, fluidHandler, slot, itemLimits, fluidLimits, buffer)) {
             list = build(itemHandler, fluidHandler, slot, itemLimits, fluidLimits, buffer);
         }
         return list;
@@ -182,6 +209,33 @@ final class SlotCache {
                 }
             }
         }
+        for (var e : out) e.sourceSlot = this;
         return out;
+    }
+
+    long readActual(ContentEntry target) {
+        if (target.identityKey instanceof AEItemKey && sourceItemHandler != null) {
+            var map = sourceItemHandler.getSingleSlotStackMap(sourceSlot);
+            for (var entry : Object2LongMaps.fastIterable((Object2LongMap<ItemStack>) map)) {
+                var stack = entry.getKey();
+                if (stack == null || stack.isEmpty()) continue;
+                if (AEItemKey.of(stack).equals(target.identityKey)) return entry.getLongValue();
+            }
+            return HandleCache.SOURCE_ABSENT;
+        }
+        if (target.identityKey instanceof AEFluidKey && sourceFluidHandler != null) {
+            var map = sourceFluidHandler.getSingleSlotStackMap(sourceSlot);
+            for (var entry : Object2LongMaps.fastIterable((Object2LongMap<FluidStack>) map)) {
+                var fs = entry.getKey();
+                if (fs == null || fs.isEmpty()) continue;
+                if (AEFluidKey.of(fs.getFluid(), fs.getTag()).equals(target.identityKey)) return entry.getLongValue();
+            }
+            return HandleCache.SOURCE_ABSENT;
+        }
+        return HandleCache.SOURCE_UNKNOWN;
+    }
+
+    void removeCached(ContentEntry entry) {
+        if (list != null) list.remove(entry);
     }
 }

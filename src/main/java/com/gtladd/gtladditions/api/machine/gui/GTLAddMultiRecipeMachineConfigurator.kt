@@ -16,7 +16,7 @@ import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.network.chat.Component
 
-import com.gtladd.gtladditions.api.machine.IGTLAddMachine
+import com.gtladd.gtladditions.api.machine.feature.IGTLAddMachine
 import com.gtladd.gtladditions.config.GTLAddMachineMode
 import com.gtladd.gtladditions.utils.ComponentUtil.toComponent
 import com.hepdd.gtmthings.GTMThings

@@ -27,11 +27,9 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
 import net.minecraft.network.chat.Component
 
-import com.gtladd.gtladditions.api.machine.IEnergyMachine
-import com.gtladd.gtladditions.api.machine.IRecipeSearchProvider
-import com.gtladd.gtladditions.api.machine.IThreadMachine
+import com.gtladd.gtladditions.api.machine.feature.IEnergyMachine
+import com.gtladd.gtladditions.api.machine.feature.IRecipeSearchProvider
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
-import com.gtladd.gtladditions.api.machine.logic.finishRecipeAndContinue
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify.OverClockFactor
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify.getNoPerfectOverclock
@@ -47,11 +45,12 @@ import com.gtladd.gtladditions.utils.GTRecipeUtils.handleEUt
 import com.gtladd.gtladditions.utils.GTRecipeUtils.matchEUt
 import com.gtladd.gtladditions.utils.GTRecipeUtils.monitorInputsOf
 import com.gtladd.gtladditions.utils.GTRecipeUtils.withSearchContext
+import com.gtladd.gtladditions.utils.MachineUtil.finishRecipeAndContinue
 import com.gtladd.gtladditions.utils.MathUtil.maxToInt
 
 @Suppress("CAST_NEVER_SUCCEEDS")
 class OreProcessorMachine(holder: IMachineBlockEntity, private val isAdvanced: Boolean) :
-    WorkableElectricMultiblockMachine(holder), ParallelMachine, IRecipeSearchProvider, IThreadMachine {
+    WorkableElectricMultiblockMachine(holder), ParallelMachine, IRecipeSearchProvider {
 
     private var searchCtx: RecipeSearchContext? = null
 
@@ -114,7 +113,7 @@ class OreProcessorMachine(holder: IMachineBlockEntity, private val isAdvanced: B
 
     override fun getTheoreticalParallel(): Long = getMaxParallel().toLong() * getThreads().coerceAtLeast(1)
 
-    override fun getThreads(): Int = opHatch?.let { hatch ->
+    fun getThreads(): Int = opHatch?.let { hatch ->
         when (hatch.firstTier) {
             3 -> if (isAdvanced) 144 else 10
             2 -> if (isAdvanced) 128 else 8
@@ -231,14 +230,21 @@ class OreProcessorMachine(holder: IMachineBlockEntity, private val isAdvanced: B
         }
 
         override fun setupRecipe(recipe: GTRecipe) {
-            if (this.handleRecipeIO(recipe, IO.IN)) {
+            val ctx = opMachine.getActiveSearchContext()
+            ctx?.beginOwnMutation()
+            val consumed = try {
+                this.handleRecipeIO(recipe, IO.IN)
+            } finally {
+                ctx?.endOwnMutation()
+            }
+            if (consumed) {
                 if (this.lastRecipe != null && recipe != this.lastRecipe) this.chanceCaches.clear()
                 this.eut = recipe.getEU
                 this.lastRecipe = recipe
                 this.status = Status.WORKING
                 this.progress = 0
                 this.duration = recipe.duration
-                opMachine.getActiveSearchContext()?.deductRecipe(recipe)
+                ctx?.deductRecipe(recipe)
             }
         }
 

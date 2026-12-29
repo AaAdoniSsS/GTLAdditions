@@ -11,6 +11,7 @@ import com.gregtechceu.gtceu.api.recipe.GTRecipeType
 
 import net.minecraft.network.chat.Component
 
+import com.gtladd.gtladditions.api.machine.feature.IMultipleRecipeTypeMachine
 import com.gtladd.gtladditions.api.machine.gui.GTLAddMachineModeFancyConfigurator
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
 import com.gtladd.gtladditions.api.machine.logic.MultiRecipeTypesLogic

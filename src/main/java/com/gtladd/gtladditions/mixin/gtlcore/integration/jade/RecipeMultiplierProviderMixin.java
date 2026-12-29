@@ -10,7 +10,7 @@ import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 
 import net.minecraft.nbt.CompoundTag;
 
-import com.gtladd.gtladditions.api.machine.IGTLAddMachine;
+import com.gtladd.gtladditions.api.machine.feature.IGTLAddMachine;
 import com.gtladd.gtladditions.config.GTLAddMachineMode;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

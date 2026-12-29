@@ -27,6 +27,8 @@ final class RecipeAllocator {
     final ConsumePlan planScratch = new ConsumePlan();
     final Long2LongOpenHashMap takenScratch = new Long2LongOpenHashMap();
     long[] maskScratch = new long[0];
+    long[] availableScratch = new long[0];
+    final PartLedger.MaskProbe maskProbeScratch = new PartLedger.MaskProbe();
 
     RecipeAllocator(WorkableElectricMultiblockMachine machine) {
         this.machine = machine;
@@ -64,8 +66,12 @@ final class RecipeAllocator {
         double ratio = 1.0;
         Content shortfall = null;
         boolean hasInputs = false;
-        if (maskScratch.length < n) maskScratch = new long[Math.max(n, maskScratch.length << 1)];
+        if (maskScratch.length < n) {
+            maskScratch = new long[Math.max(n, maskScratch.length << 1)];
+            availableScratch = new long[maskScratch.length];
+        }
         var masks = maskScratch;
+        var availables = availableScratch;
         for (var entry : recipe.inputs.entrySet()) {
             var cap = entry.getKey();
             for (var c : entry.getValue()) {
@@ -85,9 +91,11 @@ final class RecipeAllocator {
                 for (int i = 0; i < n; i++) {
                     var ledger = ledgers.get(from + i);
                     masks[i] = ledger.ownerMask(variants);
-                    pool = NumberUtils.saturatedAdd(pool, ledger.pool(masks[i]));
-                    available = NumberUtils.saturatedAdd(available, availableOf(ledger, masks[i], i, takenScratch));
-                    if (ledger.hasUsableExistenceEntry(masks[i])) existence = true;
+                    ledger.probe(masks[i], takenScratch, i, maskProbeScratch);
+                    pool = NumberUtils.saturatedAdd(pool, maskProbeScratch.pool);
+                    available = NumberUtils.saturatedAdd(available, maskProbeScratch.available);
+                    availables[i] = maskProbeScratch.available;
+                    if (maskProbeScratch.existence) existence = true;
                 }
                 if (pool == 0) {
                     if (existence) continue;
@@ -103,7 +111,7 @@ final class RecipeAllocator {
                 }
                 long remaining = Math.clamp(available, 0, demanded);
                 for (int i = 0; i < n && remaining > 0; i++) {
-                    long avail = availableOf(ledgers.get(from + i), masks[i], i, takenScratch);
+                    long avail = availables[i];
                     long want = Math.min(remaining, avail);
                     if (want <= 0) continue;
                     remaining -= takeFromMask(ledgers.get(from + i), masks[i], want, i, takenScratch, plan);
@@ -114,8 +122,8 @@ final class RecipeAllocator {
         return new AllocationResult(plan, ratio, shortfall);
     }
 
-    static boolean notConsumedSatisfied(List<PartLedger> ledgers, int from, int to,
-                                        List<AbstractMapIngredient> variants, long need, boolean patternSlot) {
+    boolean notConsumedSatisfied(List<PartLedger> ledgers, int from, int to,
+                                 List<AbstractMapIngredient> variants, long need, boolean patternSlot) {
         boolean anyClaim = false;
         long pool = 0;
         for (int i = from; i < to; i++) {
@@ -123,30 +131,13 @@ final class RecipeAllocator {
             long mask = ledger.ownerMask(variants);
             if (mask == 0) continue;
             anyClaim = true;
-            pool = NumberUtils.saturatedAdd(pool, ledger.pool(mask));
-            if (pool >= need || ledger.hasUsableExistenceEntry(mask) || ledger.hasNotConsumedSupplyEntry(mask)) {
+            ledger.probe(mask, null, 0, maskProbeScratch);
+            pool = NumberUtils.saturatedAdd(pool, maskProbeScratch.pool);
+            if (pool >= need || maskProbeScratch.existence || maskProbeScratch.notConsumed) {
                 return true;
             }
         }
         return !anyClaim && patternSlot;
-    }
-
-    static long denseIdx(int ledgerIdx, int bit) {
-        return ((long) ledgerIdx << 6) | bit;
-    }
-
-    static long availableOf(PartLedger ledger, long mask, int ledgerIdx, Long2LongOpenHashMap takenByBit) {
-        long avail = 0;
-        long m = mask;
-        while (m != 0) {
-            int bit = Long.numberOfTrailingZeros(m);
-            m &= m - 1;
-            var e = ledger.entry(bit);
-            if (e == null || !e.scalesWithParallel || e.amount <= 0) continue;
-            long remain = e.amount - takenByBit.get(denseIdx(ledgerIdx, bit));
-            if (remain > 0) avail = NumberUtils.saturatedAdd(avail, remain);
-        }
-        return avail;
     }
 
     static long takeFromMask(PartLedger ledger, long mask, long want, int ledgerIdx,
@@ -158,10 +149,10 @@ final class RecipeAllocator {
             m &= m - 1;
             var e = ledger.entry(bit);
             if (e == null || !e.scalesWithParallel || e.amount <= 0) continue;
-            long idx = denseIdx(ledgerIdx, bit);
+            long idx = PartLedger.denseIdx(ledgerIdx, bit);
             long take = Math.min(want - taken, e.amount - takenByBit.get(idx));
             if (take > 0) {
-                plan.addTake(e, take);
+                plan.addTake(e, take, ledger, bit);
                 takenByBit.put(idx, takenByBit.get(idx) + take);
                 taken += take;
             }
@@ -175,6 +166,7 @@ final class RecipeAllocator {
         plan.meDemand.clear();
         plan.meSources.clear();
         plan.parallel = 1;
+        plan.epoch = 0;
         return plan;
     }
 
@@ -199,17 +191,18 @@ final class RecipeAllocator {
                         long need = GTRecipeUtils.INSTANCE.amount(c, cap);
                         if (need <= 0) continue;
                         var mask = ledger.ownerMask(MapIngredientVariants.of(cap, c.content));
-                        long pool = ledger.pool(mask);
+                        ledger.probe(mask, null, 0, maskProbeScratch);
+                        long pool = maskProbeScratch.pool;
                         if (c.chance <= 0) {
                             if (mask == 0) continue;
-                            if (pool >= need || ledger.hasUsableExistenceEntry(mask) || ledger.hasNotConsumedSupplyEntry(mask)) continue;
+                            if (pool >= need || maskProbeScratch.existence || maskProbeScratch.notConsumed) continue;
                             slotOk = false;
                             break;
                         }
                         hasInputs = true;
                         anyInputs = true;
                         if (pool < need) {
-                            if (ledger.hasUsableExistenceEntry(mask)) continue;
+                            if (maskProbeScratch.existence) continue;
                             slotOk = false;
                             break;
                         }

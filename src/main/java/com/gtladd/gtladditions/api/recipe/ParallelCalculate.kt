@@ -21,7 +21,7 @@ import com.lowdragmc.lowdraglib.side.fluid.FluidStack
 
 import net.minecraft.world.item.crafting.Ingredient
 
-import com.gtladd.gtladditions.api.machine.IRecipeSearchProvider
+import com.gtladd.gtladditions.api.machine.feature.IRecipeSearchProvider
 import com.gtladd.gtladditions.api.recipe.content.ContentStrategy
 import com.gtladd.gtladditions.utils.GTRecipeUtils.amount
 import com.gtladd.gtladditions.utils.GTRecipeUtils.euTier

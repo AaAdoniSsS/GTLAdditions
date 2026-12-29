@@ -9,7 +9,8 @@ import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.lookup.AbstractMapIngredient;
 import com.gregtechceu.gtceu.api.recipe.lookup.Branch;
 
-import com.gtladd.gtladditions.api.machine.IRecipeSearchProvider;
+import com.gtladd.gtladditions.api.machine.feature.IRecipeSearchProvider;
+import com.gtladd.gtladditions.api.recipe.ledger.MERecipePatternRecipeCacheView;
 import com.gtladd.gtladditions.api.recipe.ledger.PartLedger;
 import com.gtladd.gtladditions.api.recipe.ledger.RecipeSearchContext;
 import com.gtladd.gtladditions.api.recipe.lookup.IBranchAddition;
@@ -18,45 +19,61 @@ import it.unimi.dsi.fastutil.objects.*;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public final class OptimizedRecipeSearch {
 
+    public record MeRecipeRef(GTRecipe recipe, MEPatternRecipeHandlePart part, int slot) {}
+
     @Nullable
     public static GTRecipe find(WorkableElectricMultiblockMachine holder, Branch branch, Predicate<GTRecipe> canHandle) {
-        if (!(holder instanceof IRecipeCapabilityMachine rcm)) return null;
+        if (!(holder instanceof IRecipeCapabilityMachine)) return null;
         var ctx = activeContext(holder);
-        for (var part : rcm.getMEPatternRecipeHandleParts()) {
-            var machine = ctx.getPatternMachine(part);
-            if (machine == null) continue;
-            var cacheRecipe = machine.getMETrait().getSlot2RecipesCache();
-            for (int index : part.getMERecipeHandlers()[0].getActiveSlots()) {
-                var recipes = cacheRecipe.get(index);
-                if (recipes == null) continue;
-                for (var recipe : recipes) {
-                    if (canHandle.test(recipe) && ctx.tryPlan(recipe, 1, part, index) != null) {
-                        accept(ctx, recipe);
-                        return recipe;
-                    }
-                }
-            }
-        }
+        var recipe = findFirstPattern(holder, ctx, canHandle, OptimizedRecipeSearch::forEachMeRecipe);
+        return recipe != null ? recipe : findFallback(holder, ctx, branch, canHandle);
+    }
+
+    @Nullable
+    public static GTRecipe findFallback(WorkableElectricMultiblockMachine holder, Branch branch, Predicate<GTRecipe> canHandle) {
+        if (!(holder instanceof IRecipeCapabilityMachine)) return null;
+        return findFallback(holder, activeContext(holder), branch, canHandle);
+    }
+
+    @Nullable
+    private static GTRecipe findFallback(WorkableElectricMultiblockMachine holder, RecipeSearchContext ctx,
+                                         Branch branch, Predicate<GTRecipe> canHandle) {
         var hit = ctx.pickSearchHit(canHandle);
         if (hit != null) {
             accept(ctx, hit);
             return hit;
         }
-        var found = searchNoCache(holder, branch, canHandle);
+        var found = findFirstPattern(holder, ctx, canHandle, OptimizedRecipeSearch::forEachUnifiedRecipe);
         if (found != null) {
             return found;
         }
-        return findUnifiedRecipe(rcm, ctx, canHandle);
+        return searchNoCache(holder, branch, canHandle);
+    }
+
+    @Nullable
+    private static GTRecipe findFirstPattern(WorkableElectricMultiblockMachine holder, RecipeSearchContext ctx,
+                                             Predicate<GTRecipe> canHandle, RecipeWalker walker) {
+        GTRecipe[] found = new GTRecipe[1];
+        walker.walk(holder, ctx, canHandle, (recipe, part, slot) -> {
+            if (!tryAcceptPattern(ctx, recipe, part, slot)) return true;
+            found[0] = recipe;
+            return false;
+        });
+        return found[0];
+    }
+
+    private static boolean tryAcceptPattern(RecipeSearchContext ctx, GTRecipe recipe,
+                                            @Nullable MEPatternRecipeHandlePart part, int slot) {
+        if (part != null ? ctx.tryPlan(recipe, 1, part, slot) == null : ctx.tryPlanDynamic(recipe, 1) == null) return false;
+        accept(ctx, recipe);
+        return true;
     }
 
     @Nullable
@@ -89,18 +106,11 @@ public final class OptimizedRecipeSearch {
     public static List<GTRecipe> collectCandidates(WorkableElectricMultiblockMachine holder, RecipeSearchContext ctx,
                                                    Branch branch, Predicate<GTRecipe> canHandle) {
         var result = new ObjectArrayList<GTRecipe>();
-        if (!(holder instanceof IRecipeCapabilityMachine rcm)) return result;
+        if (!(holder instanceof IRecipeCapabilityMachine)) return result;
         ctx.buildSnapshot();
         var seen = new ObjectOpenHashSet<String>();
-        forEachMeRecipe(rcm, ctx, canHandle, (recipe, part, slot) -> {
-            var key = UnifiedPatternRecipes.key(recipe);
-            if (seen.contains(key)) return;
-            if (ctx.tryPlan(recipe, 1, part, slot) != null) {
-                accept(ctx, recipe);
-                result.add(recipe);
-                seen.add(key);
-            }
-        });
+        collectPlannedPatterns(holder, ctx, canHandle, seen, result, false, OptimizedRecipeSearch::forEachMeRecipe);
+        collectPlannedPatterns(holder, ctx, canHandle, seen, result, true, OptimizedRecipeSearch::forEachUnifiedRecipe);
         for (var domain : ctx.getSearchDomains()) {
             var filter = leafFilter(ctx, canHandle, domain);
             dfs(domain, branch, recipe -> {
@@ -111,71 +121,89 @@ public final class OptimizedRecipeSearch {
                 return null;
             });
         }
-        forEachUnifiedRecipe(rcm, ctx, canHandle, recipe -> {
-            if (!seen.add(UnifiedPatternRecipes.key(recipe))) return;
-            if (ctx.tryPlanDynamic(recipe, 1) != null) {
-                accept(ctx, recipe);
-                result.add(recipe);
+        return result;
+    }
+
+    private static void collectPlannedPatterns(WorkableElectricMultiblockMachine holder, RecipeSearchContext ctx,
+                                               Predicate<GTRecipe> canHandle, Set<String> seen,
+                                               List<GTRecipe> result, boolean seenBeforePlan, RecipeWalker walker) {
+        walker.walk(holder, ctx, canHandle, (recipe, part, slot) -> {
+            var key = UnifiedPatternRecipes.key(recipe);
+            if (seenBeforePlan) {
+                if (!seen.add(key)) return true;
+                if (tryAcceptPattern(ctx, recipe, part, slot)) result.add(recipe);
+            } else {
+                if (seen.contains(key)) return true;
+                if (tryAcceptPattern(ctx, recipe, part, slot)) {
+                    result.add(recipe);
+                    seen.add(key);
+                }
             }
+            return true;
         });
-        return result;
     }
 
-    public static List<GTRecipe> meCandidates(WorkableElectricMultiblockMachine holder, Predicate<GTRecipe> canHandle) {
-        List<GTRecipe> result = new ObjectArrayList<>();
-        if (!(holder instanceof IRecipeCapabilityMachine rcm)) return result;
-        var seen = new ObjectOpenHashSet<String>();
-        forEachMeRecipe(rcm, activeContext(holder), canHandle, (recipe, part, slot) -> {
-            if (seen.add(UnifiedPatternRecipes.key(recipe))) result.add(recipe);
-        });
-        return result;
-    }
-
-    private static void forEachUnifiedRecipe(IRecipeCapabilityMachine rcm, RecipeSearchContext ctx,
-                                             Predicate<GTRecipe> canHandle, Consumer<GTRecipe> visitor) {
-        Set<MERecipePatternBufferPartMachine> visited = Collections.newSetFromMap(
-                new IdentityHashMap<MERecipePatternBufferPartMachine, Boolean>());
+    private static boolean forEachUnifiedRecipe(WorkableElectricMultiblockMachine holder, RecipeSearchContext ctx,
+                                                Predicate<GTRecipe> canHandle, MeRecipeVisitor visitor) {
+        if (!(holder instanceof IRecipeCapabilityMachine rcm)) return true;
+        Set<MERecipePatternBufferPartMachine> visited = new ReferenceOpenHashSet<>();
         for (var part : rcm.getMEPatternRecipeHandleParts()) {
             var machine = ctx.getPatternMachine(part);
             if (!(machine instanceof MERecipePatternBufferPartMachine auto) || !visited.add(auto)) continue;
             for (var recipe : UnifiedPatternRecipes.publishedRecipes(auto)) {
-                if (canHandle.test(recipe)) visitor.accept(recipe);
+                if (canHandle.test(recipe) && !visitor.accept(recipe, null, -1)) return false;
             }
         }
+        return true;
     }
 
-    @Nullable
-    private static GTRecipe findUnifiedRecipe(IRecipeCapabilityMachine rcm, RecipeSearchContext ctx,
-                                              Predicate<GTRecipe> canHandle) {
-        GTRecipe[] hit = new GTRecipe[1];
-        forEachUnifiedRecipe(rcm, ctx, canHandle, recipe -> {
-            if (hit[0] == null && ctx.tryPlanDynamic(recipe, 1) != null) {
-                accept(ctx, recipe);
-                hit[0] = recipe;
-            }
+    public static List<MeRecipeRef> collectMeRecipes(WorkableElectricMultiblockMachine holder, RecipeSearchContext ctx) {
+        var result = new ObjectArrayList<MeRecipeRef>();
+        forEachMeRecipe(holder, ctx, recipe -> true, (recipe, part, slot) -> {
+            result.add(new MeRecipeRef(recipe, part, slot));
+            return true;
         });
-        return hit[0];
+        return result;
     }
 
-    private static void forEachMeRecipe(IRecipeCapabilityMachine rcm, RecipeSearchContext ctx,
-                                        Predicate<GTRecipe> canHandle, MeRecipeVisitor visitor) {
+    private static boolean forEachMeRecipe(WorkableElectricMultiblockMachine holder, RecipeSearchContext ctx,
+                                           Predicate<GTRecipe> canHandle, MeRecipeVisitor visitor) {
+        if (!(holder instanceof IRecipeCapabilityMachine rcm)) return true;
         for (var part : rcm.getMEPatternRecipeHandleParts()) {
-            var machine = ctx.getPatternMachine(part);
-            if (machine == null) continue;
-            var cacheRecipe = machine.getMETrait().getSlot2RecipesCache();
-            for (int index : part.getMERecipeHandlers()[0].getActiveSlots()) {
-                var recipes = cacheRecipe.get(index);
-                if (recipes == null) continue;
-                for (var recipe : recipes) {
-                    if (recipe != null && canHandle.test(recipe)) visitor.accept(recipe, part, index);
+            var patternMachine = ctx.getPatternMachine(part);
+            if (patternMachine == null) continue;
+            var handlers = part.getMERecipeHandlers();
+            if (handlers.length == 0) continue;
+            var activeSlots = handlers[0].getActiveSlots();
+            if (patternMachine instanceof MERecipePatternRecipeCacheView direct) {
+                var cache = direct.getPatternRecipeCache();
+                for (int slot : activeSlots) {
+                    var recipe = cache.get(slot);
+                    if (recipe != null && canHandle.test(recipe) && !visitor.accept(recipe, part, slot)) return false;
+                }
+            } else {
+                var cache = patternMachine.getMETrait().getSlot2RecipesCache();
+                for (int slot : activeSlots) {
+                    var recipes = cache.get(slot);
+                    if (recipes == null) continue;
+                    for (var recipe : recipes) {
+                        if (canHandle.test(recipe) && !visitor.accept(recipe, part, slot)) return false;
+                    }
                 }
             }
         }
+        return true;
     }
 
     private interface MeRecipeVisitor {
 
-        void accept(GTRecipe recipe, MEPatternRecipeHandlePart part, int slot);
+        boolean accept(GTRecipe recipe, @Nullable MEPatternRecipeHandlePart part, int slot);
+    }
+
+    private interface RecipeWalker {
+
+        boolean walk(WorkableElectricMultiblockMachine holder, RecipeSearchContext ctx,
+                     Predicate<GTRecipe> canHandle, MeRecipeVisitor visitor);
     }
 
     static RecipeSearchContext activeContext(WorkableElectricMultiblockMachine machine) {
@@ -353,7 +381,7 @@ public final class OptimizedRecipeSearch {
         Arrays.fill(per, 0, n, 0L);
         for (int i = 0; i < n; i++) {
             var ledger = ledgers.get(i);
-            long free = ledger.ownerCount() >= 64 ? ~used[i] : ~used[i] & ((1L << ledger.ownerCount()) - 1);
+            long free = ledger.liveMask() & ~used[i];
             while (free != 0) {
                 int bit = Long.numberOfTrailingZeros(free);
                 free &= free - 1;

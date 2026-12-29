@@ -20,8 +20,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
 
 import com.gtladd.gtladditions.api.machine.MultipleRecipesMachine
-import com.gtladd.gtladditions.api.machine.logic.MultipleRecipesLogic
-import com.gtladd.gtladditions.api.machine.logic.ThreadedMultipleRecipesLogic
+import com.gtladd.gtladditions.api.machine.logic.BatchMultipleRecipesLogic
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.utils.ComponentUtil.toComponent
 import com.gtladd.gtladditions.utils.MathUtil.format
@@ -50,14 +49,7 @@ class AdvancedSpaceElevatorModuleMachine(holder: IMachineBlockEntity) :
         )
     }
 
-    override fun createRecipeLogic(vararg args: Any) = object : ThreadedMultipleRecipesLogic(this, { AdvancedSpaceElevatorModuleMachineRecipeLogic(this) }) {
-        override fun acceptsCandidate(raw: GTRecipe): Boolean = acceptsTier() && super.acceptsCandidate(raw)
-    }
-
-    internal fun acceptsTier(): Boolean {
-        if (spaceElevatorTier < 1) getSpaceElevatorTier()
-        return spaceElevatorTier >= 1
-    }
+    override fun createRecipeLogic(vararg args: Any) = AdvancedSpaceElevatorModuleMachineRecipeLogic(this)
 
     override fun getHost(): SpaceElevatorMachine? = host
 
@@ -249,7 +241,7 @@ class AdvancedSpaceElevatorModuleMachine(holder: IMachineBlockEntity) :
     }
 
     class AdvancedSpaceElevatorModuleMachineRecipeLogic(val asemMachine: AdvancedSpaceElevatorModuleMachine) :
-        MultipleRecipesLogic(asemMachine) {
+        BatchMultipleRecipesLogic(asemMachine) {
 
         override fun checkConditionsOnly(recipe: GTRecipe): Boolean {
             if (asemMachine.spaceElevatorTier < 1) asemMachine.getSpaceElevatorTier()

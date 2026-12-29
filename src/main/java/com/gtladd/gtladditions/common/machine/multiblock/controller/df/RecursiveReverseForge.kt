@@ -36,11 +36,10 @@ import net.minecraft.network.chat.HoverEvent
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
 
-import com.gtladd.gtladditions.api.machine.IEnergyMachine
-import com.gtladd.gtladditions.api.machine.IMultipleRecipeTypeMachine
-import com.gtladd.gtladditions.api.machine.IRecipeSearchProvider
+import com.gtladd.gtladditions.api.machine.feature.IEnergyMachine
+import com.gtladd.gtladditions.api.machine.feature.IMultipleRecipeTypeMachine
+import com.gtladd.gtladditions.api.machine.feature.IRecipeSearchProvider
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
-import com.gtladd.gtladditions.api.machine.logic.finishRecipeAndContinue
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.api.recipe.IWirelessGTRecipe
 import com.gtladd.gtladditions.api.recipe.OptimizedRecipeSearch
@@ -59,6 +58,7 @@ import com.gtladd.gtladditions.utils.GTRecipeUtils.matchEUt
 import com.gtladd.gtladditions.utils.GTRecipeUtils.monitorInputsOf
 import com.gtladd.gtladditions.utils.GTRecipeUtils.setEU
 import com.gtladd.gtladditions.utils.GTRecipeUtils.withSearchContext
+import com.gtladd.gtladditions.utils.MachineUtil.finishRecipeAndContinue
 import com.gtladd.gtladditions.utils.MathUtil.maxToLong
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 
@@ -307,7 +307,14 @@ class RecursiveReverseForge(holder: IMachineBlockEntity) :
         private fun checkConditionsOnly(recipe: GTRecipe): Boolean = IGTRecipe.of(recipe).euTier <= effectiveTier()
 
         override fun setupRecipe(recipe: GTRecipe) {
-            if (this.handleRecipeIO(recipe, IO.IN)) {
+            val ctx = rrfMachine.getActiveSearchContext()
+            ctx?.beginOwnMutation()
+            val consumed = try {
+                this.handleRecipeIO(recipe, IO.IN)
+            } finally {
+                ctx?.endOwnMutation()
+            }
+            if (consumed) {
                 if (this.lastRecipe != null && recipe != this.lastRecipe) this.chanceCaches.clear()
                 this.bigEUt = BigDecimal.valueOf(IWirelessGTRecipe.of(recipe).wirelessEUt).toBigInteger()
                 this.eut = recipe.getEU
@@ -315,7 +322,7 @@ class RecursiveReverseForge(holder: IMachineBlockEntity) :
                 this.status = Status.WORKING
                 this.progress = 0
                 this.duration = recipe.duration
-                rrfMachine.getActiveSearchContext()?.deductRecipe(recipe)
+                ctx?.deductRecipe(recipe)
             }
         }
 

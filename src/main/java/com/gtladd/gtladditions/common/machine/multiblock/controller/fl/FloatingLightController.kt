@@ -30,7 +30,7 @@ import net.minecraft.world.level.material.Fluid
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
 
-import com.gtladd.gtladditions.api.machine.IEnergyMachine
+import com.gtladd.gtladditions.api.machine.feature.IEnergyMachine
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
 import com.gtladd.gtladditions.common.machine.multiblock.MultiBlockMachine
 import com.gtladd.gtladditions.common.machine.multiblock.controller.fl.FloatingLightPosHelper.calculateModulePositions

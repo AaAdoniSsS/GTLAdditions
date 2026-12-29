@@ -36,7 +36,7 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.phys.BlockHitResult
 
-import com.gtladd.gtladditions.api.machine.IEnergyMachine
+import com.gtladd.gtladditions.api.machine.feature.IEnergyMachine
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
 import com.gtladd.gtladditions.common.machine.multiblock.controller.Resource.Cryotheum
 import com.gtladd.gtladditions.common.machine.multiblock.controller.Resource.HyperdimensionalDrone

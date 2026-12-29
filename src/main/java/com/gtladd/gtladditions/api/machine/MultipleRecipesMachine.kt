@@ -1,11 +1,15 @@
 package com.gtladd.gtladditions.api.machine
 
 import org.gtlcore.gtlcore.api.machine.trait.IBatchMachine
+import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeStatus
 import org.gtlcore.gtlcore.common.machine.multiblock.electric.WorkableElectricMultipleRecipesMachine
 
+import com.gregtechceu.gtceu.api.gui.GuiTextures
 import com.gregtechceu.gtceu.api.gui.fancy.ConfiguratorPanel
+import com.gregtechceu.gtceu.api.gui.fancy.IFancyConfiguratorButton
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity
+import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMachine
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic
 import com.gregtechceu.gtceu.api.recipe.GTRecipe
 
@@ -13,19 +17,22 @@ import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced
 import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted
 import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder
 
+import net.minecraft.nbt.CompoundTag
+import net.minecraft.nbt.Tag
 import net.minecraft.network.chat.Component
 
+import com.gtladd.gtladditions.api.machine.feature.IGTLAddMachine
 import com.gtladd.gtladditions.api.machine.gui.GTLAddMultiRecipeMachineConfigurator
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
+import com.gtladd.gtladditions.api.machine.logic.BatchMultipleRecipesLogic
 import com.gtladd.gtladditions.api.machine.logic.MultipleRecipesLogic
-import com.gtladd.gtladditions.api.machine.logic.ThreadedMultipleRecipesLogic
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.api.recipe.ledger.RecipeSearchContext
 import com.gtladd.gtladditions.config.ConfigHolder
 import com.gtladd.gtladditions.config.GTLAddMachineMode
+import com.gtladd.gtladditions.utils.ComponentUtil.toComponent
 
-open class MultipleRecipesMachine(holder: IMachineBlockEntity) :
-    WorkableElectricMultipleRecipesMachine(holder), IGTLAddMachine, IBatchMachine, IRecipeSearchProvider, IThreadMachine, IThreadedRecipeMachine {
+open class MultipleRecipesMachine(holder: IMachineBlockEntity) : WorkableElectricMultipleRecipesMachine(holder), IGTLAddMachine, IBatchMachine {
 
     private var searchCtx: RecipeSearchContext? = null
 
@@ -40,10 +47,7 @@ open class MultipleRecipesMachine(holder: IMachineBlockEntity) :
     private var limitDuration = ConfigHolder.INSTANCE.limitDuration
 
     @Persisted
-    private var machineMode = ConfigHolder.INSTANCE.isMultiple.isMultiple
-
-    @Persisted
-    private var concurrentMode = ConfigHolder.INSTANCE.isMultiple.isConcurrent
+    private var machineMode = ConfigHolder.INSTANCE.machineMode
 
     companion object {
         val MANAGED_FIELD_HOLDER = ManagedFieldHolder(
@@ -53,22 +57,6 @@ open class MultipleRecipesMachine(holder: IMachineBlockEntity) :
     }
 
     open fun getThread(): Int = 128
-
-    override fun getThreads(): Int = if (addMode.isConcurrent) getThread() / IThreadedRecipeMachine.SLOT_DIVISOR else getThread()
-
-    override fun baseThreads(): Int = getThread()
-
-    override fun parallelMultiplier(): Int = maxParallel
-
-    override fun engineEngaged(): Boolean = addMode.isConcurrent
-
-    override fun createEngineFallbackLogic(): RecipeLogic {
-        val logic = recipeLogic
-        if (logic is ThreadedMultipleRecipesLogic) {
-            return logic.createFallback()
-        }
-        return MultipleRecipesLogic(this@MultipleRecipesMachine).also { it.markDrivenByOwner() }
-    }
 
     open fun testBefore(obj: Any) = true
 
@@ -84,13 +72,10 @@ open class MultipleRecipesMachine(holder: IMachineBlockEntity) :
 
     override fun canConfigureBatchProcessing(): Boolean = false
 
-    public override fun createRecipeLogic(vararg args: Any): RecipeLogic = ThreadedMultipleRecipesLogic(this)
+    public override fun createRecipeLogic(vararg args: Any): RecipeLogic = BatchMultipleRecipesLogic(this)
 
     fun setReduction(reduceEUt: Double, reduceDuration: Double) {
-        when (val logic = recipeLogic) {
-            is ThreadedMultipleRecipesLogic -> logic.setReduction(reduceEUt, reduceDuration)
-            is MultipleRecipesLogic -> logic.setReduction(reduceEUt, reduceDuration)
-        }
+        (recipeLogic as MultipleRecipesLogic).setReduction(reduceEUt, reduceDuration)
     }
 
     override fun onStructureInvalid() {
@@ -113,8 +98,30 @@ open class MultipleRecipesMachine(holder: IMachineBlockEntity) :
 
     override fun getFieldHolder() = MANAGED_FIELD_HOLDER
 
+    // Compatible legacy data
+    override fun loadCustomPersistedData(tag: CompoundTag) {
+        if (tag.contains("machineMode", Tag.TAG_BYTE.toInt())) {
+            val legacyMultiple = tag.getBoolean("machineMode")
+            val legacyConcurrent = tag.getBoolean("concurrentMode")
+            machineMode = when {
+                legacyConcurrent -> GTLAddMachineMode.CONCURRENT_MODE
+                legacyMultiple -> GTLAddMachineMode.EQUALLY_DIVIDED_MODE
+                else -> GTLAddMachineMode.EXTREME_MODE
+            }
+        }
+    }
+
     override fun attachConfigurators(configuratorPanel: ConfiguratorPanel) {
-        super.attachConfigurators(configuratorPanel)
+        configuratorPanel.attachConfigurators(
+            IFancyConfiguratorButton.Toggle(
+                GuiTextures.BUTTON_POWER.getSubTexture(0.0, 0.0, 1.0, 0.5),
+                GuiTextures.BUTTON_POWER.getSubTexture(0.0, 0.5, 1.0, 0.5),
+                { this.isWorkingEnabled },
+                { _, pressed -> this.isWorkingEnabled = pressed }
+            )
+                .setTooltipsSupplier { listOf(if (it) "behaviour.soft_hammer.enabled".toComponent else "behaviour.soft_hammer.disabled".toComponent) }
+        )
+        IRecipeCapabilityMachine.attachConfigurators(configuratorPanel, self() as WorkableElectricMultiblockMachine)
         configuratorPanel.attachConfigurators(GTLAddMultiRecipeMachineConfigurator(this))
     }
 
@@ -125,13 +132,8 @@ open class MultipleRecipesMachine(holder: IMachineBlockEntity) :
         }
 
     override var addMode: GTLAddMachineMode
-        get() = when {
-            concurrentMode -> GTLAddMachineMode.CONCURRENT_MODE
-            machineMode -> GTLAddMachineMode.EQUALLY_DIVIDED_MODE
-            else -> GTLAddMachineMode.EXTREME_MODE
-        }
+        get() = machineMode
         set(mode) {
-            this.concurrentMode = mode.isConcurrent
-            this.machineMode = mode.isMultiple
+            this.machineMode = mode
         }
 }

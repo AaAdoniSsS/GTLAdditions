@@ -1,6 +1,7 @@
 package com.gtladd.gtladditions.api.recipe.ledger;
 
 import org.gtlcore.gtlcore.api.capability.IMERecipeHandler;
+import org.gtlcore.gtlcore.api.machine.trait.IMERecipeHandlerTrait;
 import org.gtlcore.gtlcore.api.machine.trait.IRecipeCapabilityMachine;
 import org.gtlcore.gtlcore.api.machine.trait.MEPatternRecipeHandlePart;
 import org.gtlcore.gtlcore.api.machine.trait.RecipeHandlePart;
@@ -15,6 +16,8 @@ import com.gregtechceu.gtceu.api.machine.trait.MachineTrait;
 import com.gregtechceu.gtceu.integration.ae2.machine.MEBusPartMachine;
 import com.gregtechceu.gtceu.integration.ae2.machine.MEInputHatchPartMachine;
 
+import com.lowdragmc.lowdraglib.syncdata.ISubscription;
+
 import appeng.api.networking.IGrid;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEKey;
@@ -27,17 +30,20 @@ import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.reflect.Method;
+import java.util.ArrayDeque;
 import java.util.List;
 
 final class LedgerSnapshot {
 
     final IRecipeCapabilityMachine rcm;
+    @Nullable
+    final RecipeSearchContext context;
     final List<PartLedger> partLedgers = new ObjectArrayList<>();
     final List<SupplyPart> supplyParts = new ObjectArrayList<>();
-    final Reference2ObjectOpenHashMap<MEPatternRecipeHandlePart, Int2ObjectOpenHashMap<SupplyPart>> slotSupplies = new Reference2ObjectOpenHashMap<>();
-    final Reference2ObjectOpenHashMap<RecipeHandlePart, SupplyPart> handleSupplies = new Reference2ObjectOpenHashMap<>();
+    Reference2ObjectOpenHashMap<MEPatternRecipeHandlePart, Int2ObjectOpenHashMap<SupplyPart>> slotSupplies = new Reference2ObjectOpenHashMap<>();
+    Reference2ObjectOpenHashMap<RecipeHandlePart, SupplyPart> handleSupplies = new Reference2ObjectOpenHashMap<>();
     final ObjectArrayList<SupplyPart> spareSupplies = new ObjectArrayList<>();
-    int supplyCursor;
     @Nullable
     SupplyPart sharedSupply;
     final ObjectOpenHashSet<StockKey> stockingClaims = new ObjectOpenHashSet<>();
@@ -46,6 +52,12 @@ final class LedgerSnapshot {
 
     boolean snapshotBuilt;
     boolean ledgerBuilt;
+    volatile boolean externalDirty;
+    long topologySignature;
+    boolean topologySignatureValid;
+    boolean topologyChecked;
+    boolean patternLayoutDirty;
+    Reference2ObjectOpenHashMap<MEPatternRecipeHandlePart, PatternLayout> patternLayouts = new Reference2ObjectOpenHashMap<>();
     long snapshotVersion;
     static final int LEDGER_CACHE_ENTRIES = 16_384;
     final LedgerCacheBudget ledgerCacheBudget = new LedgerCacheBudget(LEDGER_CACHE_ENTRIES);
@@ -64,20 +76,84 @@ final class LedgerSnapshot {
         long amount;
     }
 
-    LedgerSnapshot(IRecipeCapabilityMachine rcm) {
+    static final class PatternLayout {
+
+        @Nullable
+        IMERecipeHandler<?, ?> itemHandler;
+        @Nullable
+        IMERecipeHandler<?, ?> fluidHandler;
+        int[] itemSlots = new int[0];
+        int[] fluidSlots = new int[0];
+        @Nullable
+        Int2ObjectMap<?> itemLimits;
+        @Nullable
+        Int2ObjectMap<?> fluidLimits;
+        @Nullable
+        MEPatternBufferPartMachineBase buffer;
+        Object[] slotObjects = new Object[0];
+        long topologyHash;
+        long handlerListHash;
+        final ObjectArrayList<ISubscription> subscriptions = new ObjectArrayList<>();
+        boolean listenersReady;
+
+        void resetListeners(LedgerSnapshot snapshot,
+                            @Nullable IMERecipeHandler<?, ?> item,
+                            @Nullable IMERecipeHandler<?, ?> fluid) {
+            closeListeners();
+            listen(snapshot, item);
+            listen(snapshot, fluid);
+        }
+
+        private void listen(LedgerSnapshot snapshot, @Nullable IMERecipeHandler<?, ?> handler) {
+            if (!(handler instanceof IMERecipeHandlerTrait<?, ?> trait)) return;
+            subscriptions.add(trait.addChangedListener(snapshot::onPatternSourceChanged));
+            subscriptions.add(trait.addBufferChangedListener(snapshot::onPatternSourceChanged));
+        }
+
+        void closeListeners() {
+            for (var subscription : subscriptions) subscription.unsubscribe();
+            subscriptions.clear();
+            listenersReady = false;
+        }
+    }
+
+    LedgerSnapshot(IRecipeCapabilityMachine rcm, @Nullable RecipeSearchContext context) {
         this.rcm = rcm;
+        this.context = context;
+    }
+
+    void onSourceChanged() {
+        var ctx = context;
+        if (ctx != null && ctx.isOwnMutation()) return;
+        externalDirty = true;
+    }
+
+    void onPatternSourceChanged() {
+        var ctx = context;
+        if (ctx != null && ctx.isOwnMutation()) return;
+        patternLayoutDirty = true;
+        topologyChecked = false;
     }
 
     void beginCycle() {
+        invalidateStructure();
+    }
+
+    void invalidateStructure() {
         snapshotBuilt = false;
         ledgerBuilt = false;
         gridsCache = null;
+        searchDomainsBuilt = false;
+        topologyChecked = false;
+        if (searchDomains != null) searchDomains.clear();
     }
 
     void refresh() {
         if (snapshotBuilt) return;
         snapshotBuilt = true;
-        walkSources();
+        boolean force = externalDirty;
+        externalDirty = false;
+        walkSources(force);
     }
 
     void ensureAmounts() {
@@ -86,7 +162,12 @@ final class LedgerSnapshot {
         IGrid grid = null;
         ObjectArrayList<ContentEntry> pending = null;
         for (var ledger : partLedgers) {
-            for (var e : ledger.entries) {
+            long mask = ledger.liveMask();
+            while (mask != 0) {
+                int bit = Long.numberOfTrailingZeros(mask);
+                mask &= mask - 1;
+                var e = ledger.entry(bit);
+                if (e == null) continue;
                 if (e.amount != -1) continue;
                 if (e.aeKey == null || e.grid == null) {
                     e.amount = 0;
@@ -134,74 +215,182 @@ final class LedgerSnapshot {
         networkDeductions.clear();
     }
 
-    void walkSources() {
+    void refreshDirtyAmounts() {
+        for (var ledger : partLedgers) {
+            long dirty = ledger.takeDirtyMask();
+            while (dirty != 0) {
+                int bit = Long.numberOfTrailingZeros(dirty);
+                dirty &= dirty - 1;
+                var entry = ledger.entry(bit);
+                if (entry == null || !entry.deductOnConsume) continue;
+                long actual;
+                if (entry.grid != null && entry.aeKey != null) {
+                    actual = readDirtyNetwork(entry);
+                } else if (entry.sourceHandle != null) {
+                    actual = entry.sourceHandle.readActual(entry);
+                } else if (entry.sourceSlot != null) {
+                    actual = entry.sourceSlot.readActual(entry);
+                } else {
+                    continue;
+                }
+                if (actual == HandleCache.SOURCE_UNKNOWN) continue;
+                if (actual == HandleCache.SOURCE_ABSENT) {
+                    if (entry.sourceHandle != null) entry.sourceHandle.removeCached(entry);
+                    else if (entry.sourceSlot != null) entry.sourceSlot.removeCached(entry);
+                    entry.removeAllRows();
+                } else {
+                    entry.amount = actual;
+                }
+            }
+        }
+    }
+
+    long readDirtyNetwork(ContentEntry entry) {
+        var keys = new ObjectOpenHashSet<AEKey>(1);
+        keys.add(entry.aeKey);
+        var amounts = GridStockCache.getAmounts(entry.grid.getStorageService(), keys, 20);
+        long nowTick = GridStockCache.getSnapshotTick(entry.grid.getStorageService());
+        long amount = amounts.getValue(entry.aeKey);
+        var probe = new StockKey(entry.grid, entry.aeKey);
+        var deduction = networkDeductions.get(probe);
+        if (deduction != null) {
+            if (nowTick > deduction.snapshotTick) {
+                networkDeductions.remove(probe);
+            } else {
+                amount = Math.max(0, amount - deduction.amount);
+            }
+        }
+        return amount;
+    }
+
+    static long mixTopology(long hash, long value) {
+        return hash ^ (value + 0x9e3779b97f4a7c15L + (hash << 6) + (hash >>> 2));
+    }
+
+    static long mixTopology(long hash, @Nullable Object value) {
+        return mixTopology(hash, System.identityHashCode(value));
+    }
+
+    long computeTopologySignature() {
+        long hash = 0xcbf29ce484222325L;
+        boolean distinct = rcm.isDistinct();
+        hash = mixTopology(hash, distinct ? 1L : 2L);
+        if (!distinct) {
+            var sharedPart = rcm.getSharedRecipeHandlePart();
+            hash = mixTopology(hash, sharedPart);
+            if (sharedPart != null) {
+                var shared = handleSupplies.get(sharedPart);
+                if (shared != null) hash = mixTopology(hash, shared.topologyHash);
+            }
+        }
+        var normals = rcm.getNormalRecipeHandlePart(IO.IN);
+        hash = mixTopology(hash, normals.size());
+        for (var part : normals) {
+            hash = mixTopology(hash, part);
+            var supply = handleSupplies.get(part);
+            if (supply != null) hash = mixTopology(hash, supply.topologyHash);
+        }
+        for (var part : rcm.getMEPatternRecipeHandleParts()) {
+            hash = mixTopology(hash, part);
+            var layout = patternLayouts.get(part);
+            long partHash = layout != null && !patternLayoutDirty ? layout.topologyHash : patternTopologyHash(part);
+            hash = mixTopology(hash, partHash);
+        }
+        return hash;
+    }
+
+    static long patternTopologyHash(MEPatternRecipeHandlePart part) {
+        long hash = 0xcbf29ce484222325L;
+        int handlers = 0;
+        for (var handler : part.getMERecipeHandlers()) {
+            hash = mixTopology(hash, handler);
+            int[] slots = handler.getActiveSlots();
+            hash = mixTopology(hash, slots.length);
+            for (int slot : slots) hash = mixTopology(hash, slot);
+            handlers++;
+        }
+        return mixTopology(hash, handlers);
+    }
+
+    boolean topologyChanged() {
+        if (!snapshotBuilt || !topologySignatureValid || topologyChecked) return false;
+        topologyChecked = true;
+        long current = computeTopologySignature();
+        if (current == topologySignature) return false;
+        topologySignature = current;
+        return true;
+    }
+
+    void walkSources(boolean force) {
         long version = ++snapshotVersion;
+        boolean patternForce = patternLayoutDirty;
+        patternLayoutDirty = false;
         if (searchDomains != null) searchDomains.clear();
         searchDomainsBuilt = false;
-        slotSupplies.clear();
-        handleSupplies.clear();
+        var previousSlots = slotSupplies;
+        var previousHandles = handleSupplies;
+        var previousLayouts = patternLayouts;
+        var oldSupplies = new ObjectArrayList<>(supplyParts);
+        slotSupplies = new Reference2ObjectOpenHashMap<>();
+        handleSupplies = new Reference2ObjectOpenHashMap<>();
+        patternLayouts = new Reference2ObjectOpenHashMap<>();
+        supplyParts.clear();
         sharedSupply = null;
-        supplyCursor = 0;
         for (var mePart : rcm.getMEPatternRecipeHandleParts()) {
-            walkPatternPart(mePart, version);
+            walkPatternPart(mePart, version, patternForce, previousSlots, previousLayouts);
+        }
+        for (var e : previousLayouts.reference2ObjectEntrySet()) {
+            if (patternLayouts.get(e.getKey()) != e.getValue()) e.getValue().closeListeners();
         }
         var sharedPart = rcm.isDistinct() ? null : rcm.getSharedRecipeHandlePart();
         if (sharedPart != null) {
-            sharedSupply = matchSupply(sharedPart);
-            fillOrSkipLedgers(sharedSupply, aggregateNormal(sharedSupply, sharedPart, null, version));
+            sharedSupply = matchSupply(sharedPart, version, previousHandles);
+            fillOrSkipLedgers(sharedSupply, aggregateNormal(sharedSupply, sharedPart, null, version, force));
         }
         for (var part : rcm.getNormalRecipeHandlePart(IO.IN)) {
-            var supply = matchSupply(part);
-            fillOrSkipLedgers(supply, aggregateNormal(supply, part, sharedSupply, version));
+            var supply = matchSupply(part, version, previousHandles);
+            fillOrSkipLedgers(supply, aggregateNormal(supply, part, sharedSupply, version, force));
         }
-        while (supplyParts.size() > supplyCursor) {
-            var spare = supplyParts.removeLast();
-            spare.retire();
-            spareSupplies.add(spare);
+        for (var old : oldSupplies) {
+            if (old.seenVersion == version) continue;
+            old.retire();
+            spareSupplies.add(old);
         }
         partLedgers.clear();
         for (var supply : supplyParts) partLedgers.addAll(supply.ledgers);
+        if (!topologyChecked) topologySignature = computeTopologySignature();
+        topologySignatureValid = true;
+        topologyChecked = true;
     }
 
-    SupplyPart matchSupply(RecipeHandlePart part) {
-        if (supplyCursor < supplyParts.size()) {
-            var existing = supplyParts.get(supplyCursor);
-            if (existing.patternPart == null && existing.handlePart == part) {
-                supplyCursor++;
-                handleSupplies.put(part, existing);
-                return existing;
-            }
-            truncateSuppliesFromCursor();
+    SupplyPart matchSupply(RecipeHandlePart part, long version,
+                           Reference2ObjectOpenHashMap<RecipeHandlePart, SupplyPart> previous) {
+        var supply = previous.get(part);
+        if (supply == null || supply.handlePart != part) {
+            supply = spareSupplies.isEmpty() ? new SupplyPart() : spareSupplies.pop();
+            supply.patternPart = null;
+            supply.slot = -1;
+            supply.handlePart = part;
         }
-        var supply = spareSupplies.isEmpty() ? new SupplyPart() : spareSupplies.pop();
-        supply.patternPart = null;
-        supply.slot = -1;
-        supply.handlePart = part;
+        supply.seenVersion = version;
         supplyParts.add(supply);
-        supplyCursor++;
         handleSupplies.put(part, supply);
         return supply;
     }
 
-    SupplyPart matchSlotSupply(MEPatternRecipeHandlePart part, int slot) {
+    SupplyPart matchSlotSupply(MEPatternRecipeHandlePart part, int slot, long version,
+                               Reference2ObjectOpenHashMap<MEPatternRecipeHandlePart, Int2ObjectOpenHashMap<SupplyPart>> previous) {
         SupplyPart supply = null;
-        if (supplyCursor < supplyParts.size()) {
-            var existing = supplyParts.get(supplyCursor);
-            if (existing.patternPart == part && existing.slot == slot) {
-                supplyCursor++;
-                supply = existing;
-            } else {
-                truncateSuppliesFromCursor();
-            }
-        }
-        if (supply == null) {
+        var bySlot = previous.get(part);
+        if (bySlot != null) supply = bySlot.get(slot);
+        if (supply == null || supply.patternPart != part || supply.slot != slot) {
             supply = spareSupplies.isEmpty() ? new SupplyPart() : spareSupplies.pop();
             supply.patternPart = part;
             supply.slot = slot;
             supply.handlePart = null;
-            supplyParts.add(supply);
-            supplyCursor++;
         }
+        supply.seenVersion = version;
+        supplyParts.add(supply);
         slotSupplies.computeIfAbsent(part, k -> new Int2ObjectOpenHashMap<>()).put(slot, supply);
         return supply;
     }
@@ -218,38 +407,39 @@ final class LedgerSnapshot {
         return handle == null ? null : handleSupplies.get(handle);
     }
 
-    void truncateSuppliesFromCursor() {
-        while (supplyParts.size() > supplyCursor) {
-            var spare = supplyParts.removeLast();
-            spare.retire();
-            spareSupplies.add(spare);
-        }
-    }
-
     ObjectArrayList<ContentEntry> aggregateNormal(SupplyPart supply,
                                                   RecipeHandlePart part,
                                                   @Nullable SupplyPart shared,
-                                                  long version) {
+                                                  long version, boolean force) {
         boolean changed = false;
+        long topologyHash = 0xcbf29ce484222325L;
+        int handlerCount = 0;
         for (var entry : part.getHandlerFastIterable()) {
             var cap = entry.getKey();
-            if (cap != ItemRecipeCapability.CAP && cap != FluidRecipeCapability.CAP) continue;
+            topologyHash = mixTopology(topologyHash, cap);
+            boolean supported = cap == ItemRecipeCapability.CAP || cap == FluidRecipeCapability.CAP;
             boolean fluid = cap == FluidRecipeCapability.CAP;
             for (var handler : entry.getValue()) {
-                var cache = supply.handleCaches.computeIfAbsent(handler, k -> new HandleCache(handler, fluid));
-                cache.refresh(version);
+                topologyHash = mixTopology(topologyHash, handler);
+                topologyHash = mixTopology(topologyHash, handler.isDistinct() ? 1L : 2L);
+                handlerCount++;
+                if (!supported) continue;
+                var cache = supply.handleCaches.computeIfAbsent(handler, k -> new HandleCache(this, handler, fluid));
+                cache.refresh(version, force);
                 changed |= cache.changed;
             }
         }
-        for (var it = supply.handleCaches.entrySet().iterator(); it.hasNext();) {
+        supply.topologyHash = mixTopology(topologyHash, handlerCount);
+        for (var it = supply.handleCaches.reference2ObjectEntrySet().fastIterator(); it.hasNext();) {
             var e = it.next();
             if (e.getValue().version != version) {
                 changed = true;
+                e.getValue().close();
                 it.remove();
             }
         }
         var sharedList = shared == null ? null : shared.aggregated;
-        if (!changed && supply.aggregated != null && supply.lastSharedList == sharedList) return supply.aggregated;
+        if (!force && !changed && supply.aggregated != null && supply.lastSharedList == sharedList) return supply.aggregated;
         stockingClaims.clear();
         var agg = new ObjectArrayList<ContentEntry>();
         for (var entry : part.getHandlerFastIterable()) {
@@ -278,46 +468,188 @@ final class LedgerSnapshot {
         return agg;
     }
 
+    record EntryKey(AEKey identityKey, boolean scalesWithParallel, boolean deductOnConsume,
+                    boolean notConsumedSupply, @Nullable IGrid grid, @Nullable AEKey aeKey) {}
+
+    record RowLoc(PartLedger ledger, int bit) {}
+
+    static EntryKey keyOf(ContentEntry entry) {
+        return new EntryKey(entry.identityKey, entry.scalesWithParallel, entry.deductOnConsume,
+                entry.notConsumedSupply, entry.grid, entry.aeKey);
+    }
+
     void fillOrSkipLedgers(SupplyPart supply, ObjectArrayList<ContentEntry> agg) {
         if (supply.filledList == agg) return;
         supply.filledList = agg;
-        int used = 0;
-        PartLedger cur = null;
-        for (var entry : agg) {
-            if (cur == null || cur.ownerCount() >= PartLedger.MAX_ENTRIES) {
-                if (used < supply.ledgers.size()) {
-                    cur = supply.ledgers.get(used);
-                    cur.reset();
-                } else {
-                    supply.ledgers.add(cur = new PartLedger(ledgerCacheBudget));
-                }
-                cur.owner = supply;
-                used++;
+        var oldRows = new Object2ObjectOpenHashMap<EntryKey, ArrayDeque<RowLoc>>();
+        for (var ledger : supply.ledgers) {
+            long mask = ledger.liveMask();
+            while (mask != 0) {
+                int bit = Long.numberOfTrailingZeros(mask);
+                mask &= mask - 1;
+                var entry = ledger.entry(bit);
+                if (entry == null) continue;
+                oldRows.computeIfAbsent(keyOf(entry), k -> new ArrayDeque<>())
+                        .addLast(new RowLoc(ledger, bit));
             }
-            cur.addEntry(entry);
         }
-        while (supply.ledgers.size() > used) {
-            supply.ledgers.removeLast().reset();
+        var additions = new ObjectArrayList<ContentEntry>();
+        for (var entry : agg) {
+            var candidates = oldRows.get(keyOf(entry));
+            if (candidates != null && !candidates.isEmpty()) {
+                var old = candidates.removeFirst();
+                if (!old.ledger.replaceEntry(old.bit, entry)) additions.add(entry);
+            } else {
+                additions.add(entry);
+            }
+        }
+        for (var candidates : oldRows.values()) {
+            while (!candidates.isEmpty()) {
+                var old = candidates.removeFirst();
+                old.ledger.removeEntry(old.bit);
+            }
+        }
+        var touched = new ObjectOpenHashSet<PartLedger>();
+        for (var entry : additions) {
+            PartLedger target = null;
+            for (int i = supply.ledgers.size() - 1; i >= 0; i--) {
+                var candidate = supply.ledgers.get(i);
+                if (candidate.ownerCount() < PartLedger.MAX_ENTRIES) {
+                    target = candidate;
+                    break;
+                }
+            }
+            if (target == null) {
+                target = new PartLedger(ledgerCacheBudget);
+                target.owner = supply;
+                supply.ledgers.add(target);
+            }
+            if (target.addEntry(entry)) touched.add(target);
+        }
+        for (var ledger : touched) ledger.invalidateMaskCaches();
+        for (int i = supply.ledgers.size() - 1; i >= 0; i--) {
+            var ledger = supply.ledgers.get(i);
+            if (ledger.ownerCount() == 0) {
+                ledger.reset();
+                supply.ledgers.remove(i);
+            }
         }
     }
 
-    void walkPatternPart(MEPatternRecipeHandlePart part, long version) {
-        var buffer = findPatternBuffer(part);
-        IMERecipeHandler<?, ?> itemHandler = null;
-        IMERecipeHandler<?, ?> fluidHandler = null;
-        for (var h : part.getMERecipeHandlers()) {
-            var cap = h.getCapability();
-            if (cap == ItemRecipeCapability.CAP && itemHandler == null) itemHandler = h;
-            else if (cap == FluidRecipeCapability.CAP && fluidHandler == null) fluidHandler = h;
-        }
-        int[] slots = itemHandler != null ? itemHandler.getActiveSlots() : fluidHandler != null ? fluidHandler.getActiveSlots() : new int[0];
-        var itemLimits = slotLimitContents(itemHandler);
-        var fluidLimits = slotLimitContents(fluidHandler);
-        for (int slot : slots) {
-            var supply = matchSlotSupply(part, slot);
+    void walkPatternPart(MEPatternRecipeHandlePart part, long version, boolean force,
+                         Reference2ObjectOpenHashMap<MEPatternRecipeHandlePart, Int2ObjectOpenHashMap<SupplyPart>> previous,
+                         Reference2ObjectOpenHashMap<MEPatternRecipeHandlePart, PatternLayout> previousLayouts) {
+        var layout = patternLayout(part, previousLayouts, force);
+        patternLayouts.put(part, layout);
+        var itemHandler = layout.itemHandler;
+        var fluidHandler = layout.fluidHandler;
+        var slots = itemHandler != null ? layout.itemSlots : layout.fluidSlots;
+        var buffer = layout.buffer;
+        for (int i = 0; i < slots.length; i++) {
+            int slot = slots[i];
+            var supply = matchSlotSupply(part, slot, version, previous);
             var cache = supply.slotCache;
             if (cache == null) supply.slotCache = cache = new SlotCache();
-            fillOrSkipLedgers(supply, cache.refresh(version, itemHandler, fluidHandler, slot, itemLimits, fluidLimits, buffer));
+            fillOrSkipLedgers(supply, cache.refresh(itemHandler, fluidHandler, slot,
+                    layout.itemLimits, layout.fluidLimits, buffer, layout.slotObjects[i], force));
+        }
+    }
+
+    PatternLayout patternLayout(MEPatternRecipeHandlePart part,
+                                Reference2ObjectOpenHashMap<MEPatternRecipeHandlePart, PatternLayout> previousLayouts,
+                                boolean force) {
+        var layout = previousLayouts.get(part);
+        if (!force && layout != null) {
+            long handlerListHash = 0xcbf29ce484222325L;
+            int handlerCount = 0;
+            for (var h : part.getMERecipeHandlers()) {
+                handlerListHash = mixTopology(handlerListHash, h);
+                handlerCount++;
+            }
+            if (mixTopology(handlerListHash, handlerCount) == layout.handlerListHash) return layout;
+        }
+        IMERecipeHandler<?, ?> itemHandler = null;
+        IMERecipeHandler<?, ?> fluidHandler = null;
+        int[] itemSlots = new int[0];
+        int[] fluidSlots = new int[0];
+        long topologyHash = 0xcbf29ce484222325L;
+        long handlerListHash = 0xcbf29ce484222325L;
+        int handlerCount = 0;
+        MEPatternBufferPartMachineBase buffer = null;
+        boolean bufferResolved = false;
+        for (var h : part.getMERecipeHandlers()) {
+            handlerListHash = mixTopology(handlerListHash, h);
+            topologyHash = mixTopology(topologyHash, h);
+            var cap = h.getCapability();
+            int[] slots;
+            if (cap == ItemRecipeCapability.CAP && itemHandler == null) {
+                itemHandler = h;
+                itemSlots = h.getActiveSlots();
+                slots = itemSlots;
+            } else if (cap == FluidRecipeCapability.CAP && fluidHandler == null) {
+                fluidHandler = h;
+                fluidSlots = h.getActiveSlots();
+                slots = fluidSlots;
+            } else {
+                slots = h.getActiveSlots();
+            }
+            topologyHash = mixTopology(topologyHash, slots.length);
+            for (int slot : slots) topologyHash = mixTopology(topologyHash, slot);
+            handlerCount++;
+            if (!bufferResolved && h instanceof MachineTrait trait) {
+                var machine = trait.getMachine();
+                if (machine instanceof MEPatternBufferProxyPartMachine proxy) {
+                    buffer = proxy.getBuffer();
+                    bufferResolved = true;
+                } else if (machine instanceof MEPatternBufferPartMachineBase base) {
+                    buffer = base;
+                    bufferResolved = true;
+                }
+            }
+        }
+        topologyHash = mixTopology(topologyHash, handlerCount);
+        if (layout == null) layout = new PatternLayout();
+        boolean handlersChanged = layout.itemHandler != itemHandler || layout.fluidHandler != fluidHandler;
+        layout.itemHandler = itemHandler;
+        layout.fluidHandler = fluidHandler;
+        layout.itemSlots = itemSlots;
+        layout.fluidSlots = fluidSlots;
+        layout.itemLimits = slotLimitContents(itemHandler);
+        layout.fluidLimits = slotLimitContents(fluidHandler);
+        if (!layout.listenersReady || handlersChanged) {
+            layout.resetListeners(this, itemHandler, fluidHandler);
+            layout.listenersReady = true;
+        }
+        layout.topologyHash = topologyHash;
+        layout.handlerListHash = mixTopology(handlerListHash, handlerCount);
+        layout.buffer = buffer;
+        var slots = layout.itemHandler != null ? layout.itemSlots : layout.fluidSlots;
+        layout.slotObjects = new Object[slots.length];
+        for (int i = 0; i < slots.length; i++) layout.slotObjects[i] = patternSlot(layout.buffer, slots[i]);
+        return layout;
+    }
+
+    @Nullable
+    private static Method patternSlotMethod;
+    private static boolean patternSlotMethodChecked;
+
+    @Nullable
+    static Object patternSlot(@Nullable MEPatternBufferPartMachineBase buffer, int slot) {
+        if (buffer == null) return null;
+        if (!patternSlotMethodChecked) {
+            patternSlotMethodChecked = true;
+            try {
+                patternSlotMethod = MEPatternBufferPartMachineBase.class.getDeclaredMethod("getInternalSlotOrNull", int.class);
+                patternSlotMethod.setAccessible(true);
+            } catch (ReflectiveOperationException ignored) {
+                patternSlotMethod = null;
+            }
+        }
+        if (patternSlotMethod == null) return null;
+        try {
+            return patternSlotMethod.invoke(buffer, slot);
+        } catch (ReflectiveOperationException ignored) {
+            return null;
         }
     }
 
@@ -390,7 +722,12 @@ final class LedgerSnapshot {
         if (gridsCache == null) {
             gridsCache = new ObjectArrayList<>();
             for (var ledger : partLedgers) {
-                for (var e : ledger.entries) {
+                long mask = ledger.liveMask();
+                while (mask != 0) {
+                    int bit = Long.numberOfTrailingZeros(mask);
+                    mask &= mask - 1;
+                    var e = ledger.entry(bit);
+                    if (e == null) continue;
                     if (e.grid != null && !gridsCache.contains(e.grid)) gridsCache.add(e.grid);
                 }
             }

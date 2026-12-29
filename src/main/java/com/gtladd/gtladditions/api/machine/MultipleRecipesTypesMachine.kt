@@ -11,17 +11,14 @@ import com.gregtechceu.gtceu.api.recipe.lookup.GTRecipeLookup
 
 import net.minecraft.network.chat.Component
 
+import com.gtladd.gtladditions.api.machine.feature.IMultipleRecipeTypeMachine
 import com.gtladd.gtladditions.api.machine.gui.GTLAddMachineModeFancyConfigurator
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
-import com.gtladd.gtladditions.api.machine.logic.MultipleRecipesLogic
-import com.gtladd.gtladditions.api.machine.logic.ThreadedMultipleRecipesLogic
+import com.gtladd.gtladditions.api.machine.logic.BatchMultipleRecipesLogic
 
-open class MultipleRecipesTypesMachine(holder: IMachineBlockEntity) :
-    MultipleRecipesMachine(holder), IMultipleRecipeTypeMachine {
+open class MultipleRecipesTypesMachine(holder: IMachineBlockEntity) : MultipleRecipesMachine(holder), IMultipleRecipeTypeMachine {
 
-    override fun createRecipeLogic(vararg args: Any): RecipeLogic = ThreadedMultipleRecipesLogic(this) {
-        MultiRecipesTypesLogic(this)
-    }
+    override fun createRecipeLogic(vararg args: Any): RecipeLogic = MultiRecipesTypesLogic(this)
 
     override fun getRecipeType(): GTRecipeType = multiRecipeType
 
@@ -47,7 +44,7 @@ open class MultipleRecipesTypesMachine(holder: IMachineBlockEntity) :
     }
 
     open class MultiRecipesTypesLogic(private val typesMachine: MultipleRecipesTypesMachine) :
-        MultipleRecipesLogic(typesMachine) {
+        BatchMultipleRecipesLogic(typesMachine) {
 
         override fun getLookup(): GTRecipeLookup = typesMachine.multiRecipeType.lookup
     }

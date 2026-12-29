@@ -9,12 +9,15 @@ import org.gtlcore.gtlcore.common.machine.multiblock.part.ae.MEPatternBufferPart
 
 import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMachine;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
+import com.gregtechceu.gtceu.api.recipe.content.Content;
 
 import net.minecraft.resources.ResourceLocation;
 
 import appeng.api.config.Actionable;
 import com.gtladd.gtladditions.api.ae2.GridStockCache;
+import com.gtladd.gtladditions.api.recipe.ingredient.MapIngredientVariants;
 import com.gtladd.gtladditions.api.recipe.lookup.RecipeTreeGeneration;
+import com.gtladd.gtladditions.utils.GTRecipeUtils;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMaps;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.Object2LongMaps;
@@ -23,7 +26,6 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Reference2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import lombok.Getter;
-import lombok.Setter;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -37,10 +39,17 @@ public final class RecipeSearchContext {
 
     double failRatio = -1.0;
     boolean failReported;
+    volatile int ownMutationDepth;
+    long structureEpoch;
+    boolean topologyDirty;
+    boolean structureDirty;
 
     @Nullable
-    @Setter
     GTRecipe originRecipe;
+
+    public void setOriginRecipe(@Nullable GTRecipe originRecipe) {
+        this.originRecipe = originRecipe;
+    }
 
     private static final int SEARCH_HIT_CAPACITY = 12;
 
@@ -70,11 +79,61 @@ public final class RecipeSearchContext {
             throw new IllegalArgumentException("machine must implement IRecipeCapabilityMachine");
         }
         this.machine = machine;
-        this.snapshot = new LedgerSnapshot(rcm);
+        this.snapshot = new LedgerSnapshot(rcm, this);
         this.allocator = new RecipeAllocator(machine);
     }
 
+    public void beginOwnMutation() {
+        ownMutationDepth++;
+    }
+
+    public void endOwnMutation() {
+        if (ownMutationDepth > 0 && --ownMutationDepth == 0 && topologyDirty) applyTopologyChange();
+    }
+
+    boolean isOwnMutation() {
+        return ownMutationDepth > 0;
+    }
+
+    public void onRecipeTopologyChanged() {
+        topologyDirty = true;
+        if (ownMutationDepth == 0) applyTopologyChange();
+    }
+
+    private void applyTopologyChange() {
+        if (!topologyDirty) return;
+        topologyDirty = false;
+        structureEpoch++;
+        structureDirty = true;
+        stale = true;
+        domainCapCache = null;
+        snapshot.invalidateStructure();
+    }
+
+    public boolean needsCycleReset() {
+        return structureDirty || topologyDirty;
+    }
+
+    boolean prepareTopologyView() {
+        if (topologyDirty) applyTopologyChange();
+        if (snapshot.topologyChanged()) onRecipeTopologyChanged();
+        if (structureDirty) {
+            structureDirty = false;
+            stale = false;
+            clearSearchCaches();
+        }
+        return !stale;
+    }
+
+    boolean ensureFreshView() {
+        if (!prepareTopologyView()) return false;
+        snapshot.refresh();
+        return true;
+    }
+
     public void beginCycle() {
+        if (topologyDirty) applyTopologyChange();
+        this.structureDirty = false;
         this.stale = false;
         this.snapshot.beginCycle();
         this.failRatio = -1.0;
@@ -91,6 +150,7 @@ public final class RecipeSearchContext {
     }
 
     public void buildSnapshot() {
+        prepareTopologyView();
         snapshot.refresh();
     }
 
@@ -142,8 +202,7 @@ public final class RecipeSearchContext {
 
     @Nullable
     public GTRecipe pickSearchHit(Predicate<GTRecipe> canHandle) {
-        if (stale || searchHits.isEmpty() || !hitTableValid()) return null;
-        buildSnapshot();
+        if (searchHits.isEmpty() || !hitTableValid() || !ensureFreshView()) return null;
         ensureLedger();
         int used = -1;
         for (int i = 0; i < searchHits.size();) {
@@ -245,15 +304,9 @@ public final class RecipeSearchContext {
         return id == null ? null : matchedDomains.get(id);
     }
 
-    void bind(GTRecipe recipe, SupplyPart supply) {
-        var id = recipe.getId();
-        if (id != null) matchedDomains.put(id, supply);
-    }
-
     @Nullable
     public ConsumePlan allocate(GTRecipe recipe, long want) {
-        if (want <= 0 || stale) return null;
-        buildSnapshot();
+        if (want <= 0 || !ensureFreshView()) return null;
         ensureLedger();
         var supply = domainOf(recipe);
         if (supply == null) return null;
@@ -270,6 +323,7 @@ public final class RecipeSearchContext {
                 double shrink = preCheckME(plan);
                 if (shrink >= 1.0) {
                     plan.parallel = p;
+                    plan.epoch = structureEpoch;
                     return plan;
                 }
                 p = retryParallel(p, shrink);
@@ -289,8 +343,7 @@ public final class RecipeSearchContext {
 
     @Nullable
     public ConsumePlan tryPlan(GTRecipe recipe, long parallel) {
-        if (stale) return null;
-        buildSnapshot();
+        if (!ensureFreshView()) return null;
         ensureLedger();
         var supply = domainOf(recipe);
         return supply == null ? null : tryPlanOn(recipe, parallel, supply);
@@ -298,8 +351,9 @@ public final class RecipeSearchContext {
 
     @Nullable
     public ConsumePlan tryPlan(GTRecipe recipe, long parallel, @Nullable List<PartLedger> domain) {
+        if (domain != null && snapshot.topologyChanged()) onRecipeTopologyChanged();
         if (stale) return null;
-        buildSnapshot();
+        if (!ensureFreshView()) return null;
         ensureLedger();
         if (domain == null) return tryPlan(recipe, parallel);
         var supply = domain.isEmpty() ? null : domain.getFirst().owner;
@@ -308,8 +362,7 @@ public final class RecipeSearchContext {
 
     @Nullable
     public ConsumePlan tryPlan(GTRecipe recipe, long parallel, MEPatternRecipeHandlePart part, int slot) {
-        if (stale) return null;
-        buildSnapshot();
+        if (!ensureFreshView()) return null;
         ensureLedger();
         var supply = snapshot.slotSupply(part, slot);
         return supply == null ? null : tryPlanOn(recipe, parallel, supply);
@@ -317,8 +370,7 @@ public final class RecipeSearchContext {
 
     @Nullable
     public ConsumePlan tryPlanDynamic(GTRecipe recipe, long parallel) {
-        if (stale) return null;
-        buildSnapshot();
+        if (!ensureFreshView()) return null;
         ensureLedger();
         for (var domain : snapshot.searchDomains()) {
             if (domain.isEmpty()) continue;
@@ -344,7 +396,16 @@ public final class RecipeSearchContext {
         }
         if (cap < parallel) return null;
         var plan = planOf(allocator.allocateOn(supply, recipe, parallel), parallel);
-        if (plan != null) bind(recipe, supply);
+        if (plan != null) {
+            var id = recipe.getId();
+            if (id != null) matchedDomains.put(id, supply);
+            var rcm = (IRecipeCapabilityMachine) machine;
+            if (supply.patternPart != null) {
+                rcm.tryAddAndActiveMERhp(supply.patternPart, recipe, supply.slot);
+            } else if (supply.handlePart != null) {
+                rcm.tryAddAndActiveRhp(recipe, supply.handlePart);
+            }
+        }
         return plan;
     }
 
@@ -355,12 +416,12 @@ public final class RecipeSearchContext {
             return null;
         }
         res.plan().parallel = parallel;
+        res.plan().epoch = structureEpoch;
         return res.plan();
     }
 
     public double preCheckRecipe(GTRecipe recipe) {
-        if (stale) return 0;
-        buildSnapshot();
+        if (!ensureFreshView()) return 0;
         ensureLedger();
         var supply = domainOf(recipe);
         if (supply == null) return 0;
@@ -388,8 +449,7 @@ public final class RecipeSearchContext {
     }
 
     public long getPoolParallel(GTRecipe recipe, long limit) {
-        if (stale || limit <= 0) return 0;
-        buildSnapshot();
+        if (limit <= 0 || !ensureFreshView()) return 0;
         ensureLedger();
         var supply = domainOf(recipe);
         // 未与本轮 domain 绑定的配方（整表回落/预取的候选）退回 gtlcore 的 handler 口径，
@@ -401,7 +461,7 @@ public final class RecipeSearchContext {
             } catch (Throwable ignored) {
                 return limit;
             }
-            return Math.min(limit, Math.max(0L, fallback));
+            return Math.clamp(fallback, 0L, limit);
         }
         return Math.min(limit, poolCapOf(recipe, supply));
     }
@@ -409,44 +469,39 @@ public final class RecipeSearchContext {
     public void deductRecipe(GTRecipe consumed) {
         bumpHit(consumed);
         fixPatternCache(originRecipe, consumed);
-        if (stale) return;
-        buildSnapshot();
+        if (recoverAfterTopology(consumed, null)) return;
+        if (!ensureFreshView()) return;
         ensureLedger();
+        markRecipeDirty(consumed);
         deductOnce(consumed);
     }
 
     public void deduct(@Nullable GTRecipe origin, GTRecipe consumed, ConsumePlan plan) {
         bumpHit(consumed);
         fixPatternCache(origin, consumed);
+        if (recoverAfterTopology(consumed, plan)) return;
+        markRecipeDirty(consumed);
         deduct(plan);
-    }
-
-    public void deductConsumed(GTRecipe consumed) {
-        if (stale) return;
-        buildSnapshot();
-        ensureLedger();
-        deductOnce(consumed);
-    }
-
-    /** 这条配方在当前料池里是否连 1 份都做不了；未与本轮 domain 绑定的配方一律放行（交真实匹配裁决）。 */
-    public boolean cannotProduce(GTRecipe recipe) {
-        if (stale || recipe == null) return false;
-        buildSnapshot();
-        ensureLedger();
-        var supply = domainOf(recipe);
-        return supply != null && poolCapOf(recipe, supply) <= 0;
     }
 
     boolean deductOnce(GTRecipe recipe) {
         var supply = domainOf(recipe);
-        if (supply == null) return false;
+        if (supply == null) {
+            snapshot.refreshDirtyAmounts();
+            return false;
+        }
         var res = allocator.allocateOn(supply, recipe, 1);
-        if (res.ratio() < 1.0) return false;
+        if (res.ratio() < 1.0) {
+            snapshot.refreshDirtyAmounts();
+            return false;
+        }
+        res.plan().epoch = structureEpoch;
         deduct(res.plan());
         return true;
     }
 
     public void deduct(ConsumePlan plan) {
+        if (plan.epoch != structureEpoch) return;
         domainCapCache = null;
         for (var take : plan.takes) {
             var e = take.entry();
@@ -454,6 +509,64 @@ public final class RecipeSearchContext {
             e.amount = Math.max(0, e.amount - take.amount());
             if (e.grid != null && e.aeKey != null) {
                 snapshot.recordNetworkDeduction(e.grid, e.aeKey, take.amount());
+            }
+            take.ledger().markDirty(take.bit());
+        }
+        snapshot.refreshDirtyAmounts();
+    }
+
+    boolean recoverAfterTopology(GTRecipe consumed, @Nullable ConsumePlan plan) {
+        if (snapshot.topologyChanged()) onRecipeTopologyChanged();
+        if (stale && !structureDirty) return false;
+        if (!stale && !topologyDirty && (plan == null || plan.epoch == structureEpoch)) return false;
+        recoverConsumed(consumed, plan);
+        return true;
+    }
+
+    void recoverConsumed(GTRecipe consumed, @Nullable ConsumePlan plan) {
+        if (topologyDirty) applyTopologyChange();
+        if (plan == null) {
+            var supply = domainOf(consumed);
+            if (supply != null) {
+                var res = allocator.allocateOn(supply, consumed, 1);
+                if (res.ratio() >= 1.0) plan = res.plan();
+            }
+        }
+        if (plan != null) {
+            for (var take : plan.takes) {
+                var entry = take.entry();
+                if (entry.deductOnConsume && entry.grid != null && entry.aeKey != null) {
+                    snapshot.recordNetworkDeduction(entry.grid, entry.aeKey, take.amount());
+                }
+            }
+        }
+        structureDirty = false;
+        stale = false;
+        snapshot.invalidateStructure();
+        snapshot.refresh();
+        ensureLedger();
+        markRecipeDirty(consumed);
+        snapshot.refreshDirtyAmounts();
+        clearSearchCaches();
+    }
+
+    void markRecipeDirty(GTRecipe recipe) {
+        for (var entry : recipe.inputs.entrySet()) {
+            var cap = entry.getKey();
+            for (Content content : entry.getValue()) {
+                if (content.chance <= 0 || GTRecipeUtils.INSTANCE.amount(content, cap) <= 0) continue;
+                var variants = MapIngredientVariants.of(cap, content.content);
+                for (var ledger : snapshot.partLedgers) {
+                    long mask = ledger.ownerMask(variants);
+                    while (mask != 0) {
+                        int bit = Long.numberOfTrailingZeros(mask);
+                        mask &= mask - 1;
+                        var material = ledger.entry(bit);
+                        if (material != null && material.deductOnConsume && material.scalesWithParallel) {
+                            ledger.markDirty(bit);
+                        }
+                    }
+                }
             }
         }
     }
@@ -464,9 +577,7 @@ public final class RecipeSearchContext {
             if (buffer == null) continue;
             var trait = buffer.getMETrait();
             for (var entry : Int2ReferenceMaps.fastIterable(trait.getSlot2RecipesCache())) {
-                if (entry.getValue().remove(consumed) && origin != null) {
-                    trait.setSlotCacheRecipe(entry.getIntKey(), origin);
-                }
+                if (entry.getValue().remove(consumed) && origin != null) trait.setSlotCacheRecipe(entry.getIntKey(), origin);
             }
         }
     }

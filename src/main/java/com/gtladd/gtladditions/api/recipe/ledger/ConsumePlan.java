@@ -17,9 +17,10 @@ public final class ConsumePlan {
     final Reference2ObjectOpenHashMap<IGrid, Object2LongOpenHashMap<AEKey>> meDemand = new Reference2ObjectOpenHashMap<>();
     final Reference2ObjectOpenHashMap<IGrid, IActionSource> meSources = new Reference2ObjectOpenHashMap<>();
     public long parallel = 1;
+    long epoch;
 
-    void addTake(ContentEntry entry, long amount) {
-        takes.add(new PlannedTake(entry, amount));
+    void addTake(ContentEntry entry, long amount, PartLedger ledger, int bit) {
+        takes.add(new PlannedTake(entry, amount, ledger, bit));
         if (entry.aeKey != null && entry.grid != null && entry.source != null) {
             meDemand.computeIfAbsent(entry.grid, g -> new Object2LongOpenHashMap<>())
                     .computeLongIfPresent(entry.aeKey, (aeKey, aLong) -> NumberUtils.saturatedAdd(aLong, amount));
@@ -27,5 +28,5 @@ public final class ConsumePlan {
         }
     }
 
-    record PlannedTake(ContentEntry entry, long amount) {}
+    record PlannedTake(ContentEntry entry, long amount, PartLedger ledger, int bit) {}
 }

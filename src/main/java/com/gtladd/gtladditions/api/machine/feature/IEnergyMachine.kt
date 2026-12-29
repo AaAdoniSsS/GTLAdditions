@@ -1,4 +1,4 @@
-package com.gtladd.gtladditions.api.machine
+package com.gtladd.gtladditions.api.machine.feature
 
 import com.gregtechceu.gtceu.api.misc.EnergyContainerList
 

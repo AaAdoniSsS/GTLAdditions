@@ -4,6 +4,7 @@ import com.gregtechceu.gtceu.api.block.ICoilType
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity
 import com.gregtechceu.gtceu.common.block.CoilBlock
 
+import com.gtladd.gtladditions.api.machine.feature.ICoilMachine
 import com.gtladd.gtladditions.utils.MathUtil.minToInt
 import com.gtladd.gtladditions.utils.MathUtil.pow
 

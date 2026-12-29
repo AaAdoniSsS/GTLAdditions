@@ -1,4 +1,4 @@
-package com.gtladd.gtladditions.api.machine
+package com.gtladd.gtladditions.api.machine.feature
 
 import org.gtlcore.gtlcore.integration.monitor.IMonitorRecipeType
 

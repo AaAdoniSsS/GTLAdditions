@@ -30,12 +30,16 @@ final class SupplyPart {
     ObjectArrayList<ContentEntry> filledList;
     @Nullable
     ObjectArrayList<ContentEntry> lastSharedList;
+    long topologyHash;
+    long seenVersion;
 
     void retire() {
         filledList = null;
         aggregated = null;
         lastSharedList = null;
+        for (var cache : handleCaches.values()) cache.close();
         handleCaches.clear();
+        if (slotCache != null) slotCache.close();
         slotCache = null;
     }
 
@@ -56,6 +60,7 @@ final class SupplyPart {
     }
 
     final Probe probeScratch = new Probe();
+    final PartLedger.MaskProbe maskProbeScratch = new PartLedger.MaskProbe();
 
     Probe probe(List<AbstractMapIngredient> variants) {
         boolean anyClaim = false;
@@ -66,14 +71,15 @@ final class SupplyPart {
             long mask = ledger.ownerMask(variants);
             if (mask == 0) continue;
             anyClaim = true;
-            long p = ledger.pool(mask);
+            ledger.probe(mask, null, 0, maskProbeScratch);
+            long p = maskProbeScratch.pool;
             if (patternPart != null) {
                 if (p > pool) pool = p;
             } else {
                 pool = NumberUtils.saturatedAdd(pool, p);
             }
-            if (!existence && ledger.hasUsableExistenceEntry(mask)) existence = true;
-            if (!notConsumedSupply && ledger.hasNotConsumedSupplyEntry(mask)) notConsumedSupply = true;
+            if (!existence && maskProbeScratch.existence) existence = true;
+            if (!notConsumedSupply && maskProbeScratch.notConsumed) notConsumedSupply = true;
         }
         return probeScratch.set(anyClaim, pool, existence, notConsumedSupply);
     }

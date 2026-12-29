@@ -1,4 +1,4 @@
-package com.gtladd.gtladditions.api.machine;
+package com.gtladd.gtladditions.api.machine.feature;
 
 import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMachine;
 
@@ -16,14 +16,14 @@ public interface IRecipeSearchProvider {
     @Nullable
     default RecipeSearchContext getActiveSearchContext() {
         var ctx = getSearchContext();
-        return ctx != null && ctx.isCycleActive() ? ctx : null;
+        return ctx != null && ctx.isCycleActive() && !ctx.needsCycleReset() ? ctx : null;
     }
 
     @NotNull
     default RecipeSearchContext beginSearchCycle(@NotNull WorkableElectricMultiblockMachine machine) {
         var ctx = getSearchContext();
         if (ctx == null) setSearchContext(ctx = new RecipeSearchContext(machine));
-        if (!ctx.isCycleActive()) ctx.beginCycle();
+        if (!ctx.isCycleActive() || ctx.needsCycleReset()) ctx.beginCycle();
         return ctx;
     }
 

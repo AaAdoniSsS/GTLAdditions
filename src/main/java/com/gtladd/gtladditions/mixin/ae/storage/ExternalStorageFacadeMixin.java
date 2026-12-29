@@ -1,35 +1,66 @@
 package com.gtladd.gtladditions.mixin.ae.storage;
 
-import appeng.api.stacks.AEKey;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+
 import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.MEStorage;
 import appeng.me.storage.ExternalStorageFacade;
 import com.gtladd.gtladditions.api.ae2.IMEStorage;
-import org.agrona.collections.ObjLongConsumer;
+import com.gtladd.gtladditions.api.ae2.ITargetedExternalStorage;
+import com.gtladd.gtladditions.api.ae2.StorageTreeReader;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(ExternalStorageFacade.class)
-public abstract class ExternalStorageFacadeMixin implements IMEStorage {
+public abstract class ExternalStorageFacadeMixin implements IMEStorage, ITargetedExternalStorage {
 
     @Shadow(remap = false)
     protected boolean extractableOnly;
 
+    @Unique
+    @Nullable
+    private ResourceKey<Level> dimension;
+    @Unique
+    @Nullable
+    private BlockPos targetPos;
+
     @Override
-    public void forEachAvailableStack(ObjLongConsumer<AEKey> sink) {
+    public void setTarget(ResourceKey<Level> dimension, BlockPos targetPos) {
+        this.dimension = dimension;
+        this.targetPos = targetPos;
+    }
+
+    @Override
+    @Nullable
+    public ResourceKey<Level> getDimension() {
+        return this.dimension;
+    }
+
+    @Override
+    @Nullable
+    public BlockPos getTargetPos() {
+        return this.targetPos;
+    }
+
+    @Override
+    public void forEachAvailableStack(StorageTreeReader.AccumulateConsumer sink) {
         var self = (ExternalStorageFacade) (Object) this;
         if (this.extractableOnly) {
             var counter = new KeyCounter();
             ((MEStorage) this).getAvailableStacks(counter);
             for (var entry : counter) {
-                sink.accept(entry.getKey(), entry.getLongValue());
+                sink.accumulate(self, entry.getKey(), entry.getLongValue());
             }
             return;
         }
         for (int i = 0, slots = self.getSlots(); i < slots; i++) {
             var stack = self.getStackInSlot(i);
             if (stack != null && stack.amount() > 0) {
-                sink.accept(stack.what(), stack.amount());
+                sink.accumulate(self, stack.what(), stack.amount());
             }
         }
     }

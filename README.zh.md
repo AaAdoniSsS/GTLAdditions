@@ -97,7 +97,3 @@
 - 新添加的Soc产线为后期电路版添加了高效配方
 
 如需更多信息，请查阅游戏内的GTLAdditions指南
-
-## 第三方代码声明
-
-`integration/engine` 中的跨配方线程引擎源自 GTLModular 项目，按 MIT 许可分发，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

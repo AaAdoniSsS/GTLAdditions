@@ -21,8 +21,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
+import com.gtladd.gtladditions.api.machine.logic.BatchMultipleRecipesLogic;
 import com.gtladd.gtladditions.api.recipe.IWirelessGTRecipe;
-import com.gtladd.gtladditions.engine.IThreadBatchLogic;
 import com.gtladd.gtladditions.utils.MathUtil;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -59,18 +59,14 @@ public abstract class RecipeLogicProviderMixin extends CapabilityBlockProvider<R
             at = @At("TAIL"),
             remap = false)
     protected void gtladditions$sumConcurrentEUt(CompoundTag data, RecipeLogic capability, CallbackInfo ci) {
-        if (!(capability instanceof IThreadBatchLogic batchLogic)) {
-            return;
-        }
-        if (!batchLogic.usesThreadEngine()) {
-            return;
-        }
+        var batch = capability instanceof BatchMultipleRecipesLogic current ? current : null;
+        if (batch == null || batch.runningBatches() <= 0) return;
+        long delivered = MathUtil.INSTANCE.getSafeToLong(batch.getLastTickEUt());
+        double deliveredExact = batch.getLastTickEUt();
         var recipeInfo = data.getCompound("Recipe");
-        if (recipeInfo.isEmpty()) {
-            return;
-        }
-        recipeInfo.putLong("EUt", batchLogic.deliveredEUt());
-        recipeInfo.putDouble("EUtExact", batchLogic.deliveredEUtDouble());
+        if (recipeInfo.isEmpty()) return;
+        recipeInfo.putLong("EUt", delivered);
+        recipeInfo.putDouble("EUtExact", deliveredExact);
         recipeInfo.putBoolean("isInput", true);
     }
 

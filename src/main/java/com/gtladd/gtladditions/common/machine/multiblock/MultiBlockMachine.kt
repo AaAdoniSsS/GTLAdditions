@@ -884,10 +884,10 @@ object MultiBlockMachine {
                 .where(
                     "B",
                     blocks(DIMENSION_INJECTION_CASING.get())
-                        .or(abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), IMPORT_ITEMS))
-                        .or(abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), EXPORT_ITEMS))
-                        .or(abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), IMPORT_FLUIDS))
-                        .or(abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), EXPORT_FLUIDS))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), IMPORT_ITEMS))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), EXPORT_ITEMS))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), IMPORT_FLUIDS))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), EXPORT_FLUIDS))
                         .or(abilities(INPUT_ENERGY))
                         .or(abilities(MAINTENANCE).setExactLimit(1))
                         .or(abilities(INPUT_LASER).setMaxGlobalLimited(1))
@@ -941,10 +941,10 @@ object MultiBlockMachine {
                 .where(
                     "B",
                     blocks(DIMENSION_INJECTION_CASING.get())
-                        .or(abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), EXPORT_ITEMS).setMaxGlobalLimited(2))
-                        .or(abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), IMPORT_ITEMS).setMaxGlobalLimited(4))
-                        .or(abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), EXPORT_FLUIDS).setMaxGlobalLimited(2))
-                        .or(abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), IMPORT_FLUIDS).setMaxGlobalLimited(4))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), EXPORT_ITEMS).setMaxGlobalLimited(2))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), IMPORT_ITEMS).setMaxGlobalLimited(4))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), EXPORT_FLUIDS).setMaxGlobalLimited(2))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), IMPORT_FLUIDS).setMaxGlobalLimited(4))
                         .or(abilities(INPUT_LASER).setMaxGlobalLimited(1))
                 )
                 .where("D", blocks(DIMENSION_INJECTION_CASING.get()))
@@ -1097,10 +1097,10 @@ object MultiBlockMachine {
                 .where(
                     "C",
                     blocks(DIMENSION_INJECTION_CASING.get())
-                        .or(abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), EXPORT_ITEMS).setMaxGlobalLimited(2))
-                        .or(abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), IMPORT_ITEMS).setMaxGlobalLimited(2))
-                        .or(abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), EXPORT_FLUIDS).setMaxGlobalLimited(2))
-                        .or(abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), IMPORT_FLUIDS).setMaxGlobalLimited(2))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), EXPORT_ITEMS).setMaxGlobalLimited(2))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), IMPORT_ITEMS).setMaxGlobalLimited(2))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), EXPORT_FLUIDS).setMaxGlobalLimited(2))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), IMPORT_FLUIDS).setMaxGlobalLimited(2))
                         .or(abilities(INPUT_LASER).setMaxGlobalLimited(1))
                 )
                 .where("F", blocks("kubejs:dimension_creation_casing".getBlock))

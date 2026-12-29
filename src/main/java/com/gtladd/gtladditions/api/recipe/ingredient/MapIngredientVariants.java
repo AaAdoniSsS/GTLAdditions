@@ -28,8 +28,6 @@ public final class MapIngredientVariants {
     private static final Set<MapIngredientVariantHolder> HOLDERS = Collections.synchronizedSet(
             Collections.newSetFromMap(new WeakHashMap<>()));
 
-    private MapIngredientVariants() {}
-
     public static List<AbstractMapIngredient> of(RecipeCapability<?> cap, Object content) {
         var key = variantKey(content);
         if (key instanceof MapIngredientVariantHolder holder) {

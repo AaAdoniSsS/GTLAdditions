@@ -46,7 +46,7 @@ import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
 
 import appeng.client.render.effects.ParticleTypes
-import com.gtladd.gtladditions.api.machine.IEnergyMachine
+import com.gtladd.gtladditions.api.machine.feature.IEnergyMachine
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
 import com.gtladd.gtladditions.common.machine.multiblock.controller.Resource.Cryotheum
 import com.gtladd.gtladditions.common.machine.multiblock.controller.Resource.HyperdimensionalDrone

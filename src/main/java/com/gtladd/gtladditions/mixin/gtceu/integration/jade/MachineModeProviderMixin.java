@@ -1,5 +1,7 @@
 package com.gtladd.gtladditions.mixin.gtceu.integration.jade;
 
+import org.gtlcore.gtlcore.common.machine.trait.MultipleRecipesLogic;
+
 import com.gregtechceu.gtceu.api.blockentity.MetaMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
 import com.gregtechceu.gtceu.integration.jade.provider.MachineModeProvider;
@@ -13,12 +15,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 
-import com.gtladd.gtladditions.api.machine.IGTLAddMachine;
-import com.gtladd.gtladditions.api.machine.IMultipleRecipeTypeMachine;
-import com.gtladd.gtladditions.api.machine.IThreadMachine;
+import com.gtladd.gtladditions.api.machine.MultipleRecipesMachine;
+import com.gtladd.gtladditions.api.machine.feature.IGTLAddMachine;
+import com.gtladd.gtladditions.api.machine.feature.IMultipleRecipeTypeMachine;
+import com.gtladd.gtladditions.api.machine.logic.BatchMultipleRecipesLogic;
 import com.gtladd.gtladditions.api.recipe.MultiGTRecipeType;
 import com.gtladd.gtladditions.config.GTLAddMachineMode;
-import com.gtladd.gtladditions.engine.MultiModeRecipeLogic;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import snownee.jade.api.BlockAccessor;
@@ -27,6 +29,7 @@ import snownee.jade.api.config.IPluginConfig;
 import snownee.jade.api.ui.BoxStyle;
 
 import java.util.Arrays;
+import java.util.List;
 
 @Mixin(MachineModeProvider.class)
 public class MachineModeProviderMixin {
@@ -159,24 +162,32 @@ public class MachineModeProviderMixin {
                                             "gtceu.machine.multiple_recipe.gui.3");
                 }
             }
-            if (blockEntity.getMetaMachine() instanceof IThreadMachine threadMachine) {
-                int threads = threadMachine.getThreads();
+            if (blockEntity.getMetaMachine() instanceof MultipleRecipesMachine gtladdMachine) {
+                var logic = gtladdMachine.getRecipeLogic();
+                boolean concurrent = gtladdMachine.getAddMode() == GTLAddMachineMode.CONCURRENT_MODE ||
+                        logic instanceof BatchMultipleRecipesLogic batch && batch.getBatchEngineActive();
+                int threads = concurrent ? gtladdMachine.getThread() / 2 : gtladdMachine.getThread();
                 if (threads > 0) compoundTag.putInt("gtladditions_threads", threads);
             } else if (blockEntity.getMetaMachine() instanceof IRecipeLogicMachine logicMachine &&
-                    logicMachine.getRecipeLogic() instanceof org.gtlcore.gtlcore.common.machine.trait.MultipleRecipesLogic) {
+                    logicMachine.getRecipeLogic() instanceof MultipleRecipesLogic) {
                         compoundTag.putInt("gtladditions_threads", 64);
                     }
-            if (blockEntity.getMetaMachine() instanceof IRecipeLogicMachine logicMachine &&
-                    logicMachine.getRecipeLogic() instanceof MultiModeRecipeLogic threaded) {
-                int total = threaded.runningBatches();
+            if (blockEntity.getMetaMachine() instanceof IRecipeLogicMachine logicMachine) {
+                var recipeLogic = logicMachine.getRecipeLogic();
+                List<BatchMultipleRecipesLogic.BatchView> batches = null;
+                int total = 0;
+                if (recipeLogic instanceof BatchMultipleRecipesLogic batch) {
+                    total = batch.runningBatches();
+                    if (total > 0) batches = batch.snapshotBatches();
+                }
                 if (total > 0) {
-                    var batches = threaded.snapshotBatches();
+                    int limit = Math.min(5, total);
                     var list = new ListTag();
-                    for (int i = 0; i < batches.size() && i < 5; i++) {
-                        MultiModeRecipeLogic.BatchView view = batches.get(i);
+                    for (int i = 0; i < limit; i++) {
                         var one = new CompoundTag();
-                        one.putInt("p", view.progress());
-                        one.putInt("d", view.duration());
+                        var view = batches.get(i);
+                        one.putInt("p", view.getProgress());
+                        one.putInt("d", view.getDuration());
                         list.add(one);
                     }
                     compoundTag.put("gtladditions_batches", list);

@@ -31,16 +31,15 @@ public class NetworkStorageMixin implements IMEStorageNode {
 
     @Override
     public void collectChildStorages(Collection<MEStorage> out) {
-        for (var storages : this.priorityInventory.values()) {
-            out.addAll(storages);
-        }
+        for (var storages : this.priorityInventory.values()) out.addAll(storages);
     }
 
     @Override
     public StorageFlatten flattenCache() {
         var flatten = this.flatten;
         if (flatten != null && flatten.isUpToDate()) return flatten;
-        return this.flatten = StorageFlatten.build(this);
+        this.flatten = StorageFlatten.reBuild(this, this.flatten);
+        return this.flatten;
     }
 
     @ModifyArg(method = "mount",

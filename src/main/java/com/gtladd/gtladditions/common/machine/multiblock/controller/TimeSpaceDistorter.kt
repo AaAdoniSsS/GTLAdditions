@@ -36,12 +36,10 @@ import net.minecraft.network.chat.Component
 import net.minecraft.util.Mth
 import net.minecraft.world.item.ItemStack
 
-import com.gtladd.gtladditions.api.machine.IEnergyMachine
-import com.gtladd.gtladditions.api.machine.IMultipleRecipeTypeMachine
-import com.gtladd.gtladditions.api.machine.IRecipeSearchProvider
-import com.gtladd.gtladditions.api.machine.IThreadMachine
+import com.gtladd.gtladditions.api.machine.feature.IEnergyMachine
+import com.gtladd.gtladditions.api.machine.feature.IMultipleRecipeTypeMachine
+import com.gtladd.gtladditions.api.machine.feature.IRecipeSearchProvider
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
-import com.gtladd.gtladditions.api.machine.logic.finishRecipeAndContinue
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.api.recipe.OptimizedRecipeSearch
 import com.gtladd.gtladditions.api.recipe.ledger.RecipeSearchContext
@@ -61,6 +59,7 @@ import com.gtladd.gtladditions.utils.GTRecipeUtils.matchEUt
 import com.gtladd.gtladditions.utils.GTRecipeUtils.modify
 import com.gtladd.gtladditions.utils.GTRecipeUtils.monitorInputsOf
 import com.gtladd.gtladditions.utils.GTRecipeUtils.withSearchContext
+import com.gtladd.gtladditions.utils.MachineUtil.finishRecipeAndContinue
 import com.gtladd.gtladditions.utils.MachineUtil.inputFluidStack
 import com.gtladd.gtladditions.utils.MachineUtil.inputItemStack
 import com.gtladd.gtladditions.utils.MachineUtil.maintenance
@@ -70,7 +69,7 @@ import com.gtladd.gtladditions.utils.MathUtil.safeToInt
 import it.unimi.dsi.fastutil.ints.IntArrayList
 
 open class TimeSpaceDistorter(holder: IMachineBlockEntity) :
-    WorkableElectricMultiblockMachine(holder), IMultipleRecipeTypeMachine, ParallelMachine, IRecipeSearchProvider, IThreadMachine {
+    WorkableElectricMultiblockMachine(holder), IMultipleRecipeTypeMachine, ParallelMachine, IRecipeSearchProvider {
 
     private var searchCtx: RecipeSearchContext? = null
 
@@ -156,7 +155,7 @@ open class TimeSpaceDistorter(holder: IMachineBlockEntity) :
 
     override fun getMaxParallel(): Int = GTLRecipeModifiers.getHatchParallel(this)
 
-    override fun getThreads(): Int = if (isMultiple) 16 else 0
+    fun getThreads(): Int = if (isMultiple) 16 else 0
 
     override fun getTheoreticalParallel(): Long = getMaxParallel().toLong() * getThreads().coerceAtLeast(1)
 
@@ -251,7 +250,14 @@ open class TimeSpaceDistorter(holder: IMachineBlockEntity) :
         }
 
         override fun setupRecipe(recipe: GTRecipe) {
-            if (this.handleRecipeIO(recipe, IO.IN)) {
+            val ctx = tsdMachine.getActiveSearchContext()
+            ctx?.beginOwnMutation()
+            val consumed = try {
+                this.handleRecipeIO(recipe, IO.IN)
+            } finally {
+                ctx?.endOwnMutation()
+            }
+            if (consumed) {
                 if (this.lastRecipe != null && recipe != this.lastRecipe) {
                     this.chanceCaches.clear()
                 }
@@ -260,7 +266,7 @@ open class TimeSpaceDistorter(holder: IMachineBlockEntity) :
                 this.status = Status.WORKING
                 this.progress = 0
                 this.duration = recipe.duration
-                tsdMachine.getActiveSearchContext()?.deductRecipe(recipe)
+                ctx?.deductRecipe(recipe)
             }
         }
 
@@ -357,11 +363,7 @@ open class TimeSpaceDistorter(holder: IMachineBlockEntity) :
                 }
                 if (multiplier > 1.0) {
                     val mdf = ContentModifier.multiplier(multiplier)
-                    recipe.outputs?.forEach { (c, list) ->
-                        list?.forEach { content ->
-                            content?.modify(c, mdf)
-                        }
-                    }
+                    recipe.outputs?.forEach { (c, list) -> list?.forEach { content -> content?.modify(c, mdf) } }
                 }
                 return recipe
             }

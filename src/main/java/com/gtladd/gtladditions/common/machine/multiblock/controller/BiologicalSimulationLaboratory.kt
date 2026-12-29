@@ -32,11 +32,11 @@ import net.minecraft.world.item.ItemStack
 
 import com.gtladd.gtladditions.api.machine.MultipleRecipesMachine
 import com.gtladd.gtladditions.api.machine.logic.MultipleRecipesLogic
-import com.gtladd.gtladditions.api.machine.logic.finishRecipeAndContinue
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.api.recipe.OptimizedRecipeSearch
 import com.gtladd.gtladditions.utils.ComponentUtil.toComponent
 import com.gtladd.gtladditions.utils.GTRecipeUtils.withSearchContext
+import com.gtladd.gtladditions.utils.MachineUtil.finishRecipeAndContinue
 
 import java.util.function.BiPredicate
 
@@ -66,8 +66,6 @@ class BiologicalSimulationLaboratory(holder: IMachineBlockEntity) :
     private var isMultiRecipes = false
 
     override fun createRecipeLogic(vararg args: Any) = BiologicalSimulationLaboratoryLogic(this)
-
-    override fun getRecipeLogic() = super.getRecipeLogic() as BiologicalSimulationLaboratoryLogic
 
     override fun useModes() = false
 

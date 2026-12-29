@@ -29,7 +29,7 @@ import appeng.api.storage.cells.CellState
 import appeng.me.cells.BasicCellInventory
 import com.glodblock.github.extendedae.common.EPPItemAndBlock
 import com.gtladd.gtladditions.api.machine.ConversationMachine
-import com.gtladd.gtladditions.api.machine.IEnergyMachine
+import com.gtladd.gtladditions.api.machine.feature.IEnergyMachine
 import com.gtladd.gtladditions.utils.ComponentUtil.toComponent
 import com.gtladd.gtladditions.utils.GTRecipeUtils.handleEUt
 import com.gtladd.gtladditions.utils.GTRecipeUtils.matchEUt

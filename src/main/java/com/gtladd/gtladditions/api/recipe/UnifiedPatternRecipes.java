@@ -16,10 +16,7 @@ import java.util.WeakHashMap;
 /** 统合样板总成当前发布的派生配方，供并发引擎与极限/均分基线共用。 */
 public final class UnifiedPatternRecipes {
 
-    private static final Map<MERecipePatternBufferPartMachine, CacheEntry> CACHE = Collections.synchronizedMap(
-            new WeakHashMap<MERecipePatternBufferPartMachine, CacheEntry>());
-
-    private UnifiedPatternRecipes() {}
+    private static final Map<MERecipePatternBufferPartMachine, CacheEntry> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
 
     public static List<GTRecipe> publishedRecipes(MEPatternBufferPartMachineBase machine) {
         if (!(machine instanceof MERecipePatternBufferPartMachine recipeBuffer) || recipeBuffer.isRemote()) {

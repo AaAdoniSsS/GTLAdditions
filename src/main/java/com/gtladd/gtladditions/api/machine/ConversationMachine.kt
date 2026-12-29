@@ -40,6 +40,7 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks.*
 
+import com.gtladd.gtladditions.api.machine.feature.IEnergyMachine
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
 import com.gtladd.gtladditions.common.machine.hatch.MEBlockConversationHatch
 import com.gtladd.gtladditions.common.register.GTLAddItems

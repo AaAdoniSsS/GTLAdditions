@@ -21,14 +21,12 @@ import com.gtladd.gtladditions.utils.GTRecipeUtils.modifyNotTick
 import com.gtladd.gtladditions.utils.GTRecipeUtils.setEU
 import com.gtladd.gtladditions.utils.MathUtil.maxToInt
 import com.gtladd.gtladditions.utils.MathUtil.maxToLong
-import com.gtladd.gtladditions.utils.MathUtil.minToInt
 import com.gtladd.gtladditions.utils.MathUtil.minToLong
+import com.gtladd.gtladditions.utils.MathUtil.safeToInt
 
 object FastRecipeModify {
     private val perfectOverClockFactor = OverClockFactor(.25, 4.0)
     private val noPerfectOverClockFactor = OverClockFactor(.5, 4.0)
-
-    private const val LOSSY_SUB_TICK_FACTOR = .5
 
     private val defaultReduceResult = ReduceResult(1.0, 1.0)
 
@@ -38,7 +36,7 @@ object FastRecipeModify {
         (machine as? IParallelInfo)?.updateTheoreticalParallel(parallel)
     }
 
-    private fun WorkableElectricMultiblockMachine.markParallelInfo(recipe: GTRecipe, theoreticalParallel: Long): GTRecipe {
+    private fun markParallelInfo(recipe: GTRecipe, theoreticalParallel: Long): GTRecipe {
         recipe.markActualParallel((recipe as IGTRecipe).realParallels)
         if (theoreticalParallel > 0) (recipe as IGTRecipe).theoreticalParallels = theoreticalParallel
         return recipe
@@ -69,7 +67,7 @@ object FastRecipeModify {
         }
 
         if (mr.duration <= (ConfigHolder.INSTANCE.machines.batchProcessingTimeLimitTicks / 2)) {
-            val tp = (ConfigHolder.INSTANCE.machines.batchProcessingTimeLimitTicks / mr.duration) minToInt (pr.maxParallel / stResult.parallel)
+            val tp = ((ConfigHolder.INSTANCE.machines.batchProcessingTimeLimitTicks / mr.duration) minToLong (pr.maxParallel / stResult.parallel)).safeToInt
             mr.modifyNotTick(machine, stResult.parallel * (tp maxToLong 1))
             if (tp > 1) {
                 mr.duration *= tp
@@ -80,7 +78,7 @@ object FastRecipeModify {
         } else {
             mr.modifyNotTick(machine, stResult.parallel)
         }
-        return machine.markParallelInfo(mr, machineParallel)
+        return markParallelInfo(mr, machineParallel)
     }
 
     fun modify(machine: WorkableElectricMultiblockMachine, recipe: GTRecipe, machineParallel: Long, isSub: Boolean = true, ocResult: OverClockFactor, lossySubTick: Boolean = false, reResult: (GTRecipe) -> ReduceResult): GTRecipe? {
@@ -103,7 +101,7 @@ object FastRecipeModify {
             subTickParallelOC(d, peu.toDouble(), ocAmount, mov, isSub, ocResult, pr, lossySubTick)
         }
 
-        return machine.markParallelInfo(useSubTickResult(machine, stResult, recipe, pr, false), machineParallel)
+        return markParallelInfo(useSubTickResult(machine, stResult, recipe, pr, false), machineParallel)
     }
 
     fun copyModify(machine: WorkableElectricMultiblockMachine, recipe: GTRecipe, machineParallel: Long, isSub: Boolean = true, isOC: Boolean = true, ocResult: OverClockFactor, mdRecipe: (GTRecipe) -> GTRecipe): GTRecipe? {
@@ -114,7 +112,7 @@ object FastRecipeModify {
         val eut = mr.getEU
         val pr = getParallelResult(machine, mr, eut, mov.toDouble(), machineParallel)
         if (pr.actualParallel <= 0) return null
-        if (!isOC) return machine.markParallelInfo(mr.modify(machine, pr.actualParallel), machineParallel)
+        if (!isOC) return markParallelInfo(mr.modify(machine, pr.actualParallel), machineParallel)
 
         val peu = eut * pr.actualParallel
         val rt = mr.euTier
@@ -126,7 +124,7 @@ object FastRecipeModify {
             subTickParallelOC(mr.duration.toDouble(), peu.toDouble(), ocAmount, mov, isSub, ocResult, pr)
         }
 
-        return machine.markParallelInfo(useSubTickResult(machine, stResult, mr, pr, true), machineParallel)
+        return markParallelInfo(useSubTickResult(machine, stResult, mr, pr, true), machineParallel)
     }
 
     fun getParallelResult(machine: WorkableElectricMultiblockMachine, recipe: GTRecipe, recipeEUt: Long, machineEnergy: Double, machineParallel: Long): ParallelResult {
@@ -155,7 +153,7 @@ object FastRecipeModify {
         }
 
         if (recipe.duration <= (ConfigHolder.INSTANCE.machines.batchProcessingTimeLimitTicks / 2)) {
-            val t = (ConfigHolder.INSTANCE.machines.batchProcessingTimeLimitTicks / recipe.duration) minToInt (pResult.maxParallel / (stResult.parallel maxToLong 1)) maxToInt 1
+            val t = ((ConfigHolder.INSTANCE.machines.batchProcessingTimeLimitTicks / recipe.duration) minToLong (pResult.maxParallel / (stResult.parallel maxToLong 1)) maxToLong 1).safeToInt
             recipe.modifyNotTick(machine, stResult.parallel * t)
             if (t > 1) {
                 recipe.duration *= t
@@ -177,7 +175,7 @@ object FastRecipeModify {
         var minParallel = pResult.actualParallel.toDouble()
         var sp = false
         var vfPowParallel = 1.0
-        val subFactor = if (lossySubTick) LOSSY_SUB_TICK_FACTOR else ocFactor.durationFactor
+        val subFactor = if (lossySubTick) .5 else ocFactor.durationFactor
 
         while (ocAmount-- > 0) {
             val pv = eut * ocFactor.voltageFactor

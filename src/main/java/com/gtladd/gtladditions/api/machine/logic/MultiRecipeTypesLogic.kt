@@ -15,14 +15,17 @@ import com.gregtechceu.gtceu.api.recipe.GTRecipe
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
 
-import com.gtladd.gtladditions.api.machine.ICoilMachine
-import com.gtladd.gtladditions.api.machine.IEnergyMachine
 import com.gtladd.gtladditions.api.machine.MultipleRecipeTypesMachine
+import com.gtladd.gtladditions.api.machine.feature.ICoilMachine
+import com.gtladd.gtladditions.api.machine.feature.IEnergyMachine
+import com.gtladd.gtladditions.api.machine.feature.IRecipeSearchProvider
+import com.gtladd.gtladditions.api.recipe.MultiGTRecipeType
 import com.gtladd.gtladditions.api.recipe.OptimizedRecipeSearch
 import com.gtladd.gtladditions.utils.GTRecipeUtils.getEU
 import com.gtladd.gtladditions.utils.GTRecipeUtils.handleEUt
 import com.gtladd.gtladditions.utils.GTRecipeUtils.matchEUt
 import com.gtladd.gtladditions.utils.GTRecipeUtils.withSearchContext
+import com.gtladd.gtladditions.utils.MachineUtil.finishRecipeAndContinue
 import com.gtladd.gtladditions.utils.MathUtil.maxToInt
 
 class MultiRecipeTypesLogic(private val multiTypeMachine: MultipleRecipeTypesMachine) :
@@ -64,7 +67,14 @@ class MultiRecipeTypesLogic(private val multiTypeMachine: MultipleRecipeTypesMac
             this.duration = 0
             return
         }
-        if (this.handleRecipeIO(recipe, IO.IN)) {
+        val ctx = (multiTypeMachine as? IRecipeSearchProvider)?.getActiveSearchContext()
+        ctx?.beginOwnMutation()
+        val consumed = try {
+            this.handleRecipeIO(recipe, IO.IN)
+        } finally {
+            ctx?.endOwnMutation()
+        }
+        if (consumed) {
             if (this.lastRecipe != null && recipe != this.lastRecipe) {
                 this.chanceCaches.clear()
             }
@@ -125,8 +135,8 @@ class MultiRecipeTypesLogic(private val multiTypeMachine: MultipleRecipeTypesMac
         if (tag.contains("eut")) eut = tag.getLong("eut")
     }
 
-    private fun checkConditionsOnly(recipe: GTRecipe): Boolean = IGTRecipe.of(recipe).euTier <= multiTypeMachine.tier && recipe.checkConditions(this).isSuccess &&
-        (machine as? ICoilMachine)?.let { coilOk(it, recipe) } ?: true
+    private fun checkConditionsOnly(recipe: GTRecipe): Boolean = (if (machine.recipeType is MultiGTRecipeType) (machine.recipeType as MultiGTRecipeType).getRecipeTypes().any { it == recipe.recipeType } else recipe.recipeType == machine.recipeType) &&
+        IGTRecipe.of(recipe).euTier <= multiTypeMachine.tier && recipe.checkConditions(this).isSuccess && (machine as? ICoilMachine)?.let { coilOk(it, recipe) } ?: true
 
     private fun coilOk(coil: ICoilMachine, recipe: GTRecipe): Boolean {
         val temp = coil.coilType.coilTemperature + 100L * (0 maxToInt (getMachine().getTier() - 2))

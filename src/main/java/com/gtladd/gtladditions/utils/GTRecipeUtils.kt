@@ -36,8 +36,8 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.crafting.Ingredient
 import net.minecraft.world.level.material.Fluid
 
-import com.gtladd.gtladditions.api.machine.IEnergyMachine
-import com.gtladd.gtladditions.api.machine.IRecipeSearchProvider
+import com.gtladd.gtladditions.api.machine.feature.IEnergyMachine
+import com.gtladd.gtladditions.api.machine.feature.IRecipeSearchProvider
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
 import com.gtladd.gtladditions.api.recipe.ParallelCalculate
 import com.gtladd.gtladditions.api.recipe.content.ContentList
@@ -100,7 +100,13 @@ object GTRecipeUtils {
         for (index in 1..maxThread) {
             val recipe = getRecipe.invoke(p) ?: break
             if (testBefore.invoke(recipe as Any)) {
-                if (handleRecipeInput(this, recipe)) {
+                ctx?.beginOwnMutation()
+                val consumed = try {
+                    handleRecipeInput(this, recipe)
+                } finally {
+                    ctx?.endOwnMutation()
+                }
+                if (consumed) {
                     ctx?.deductRecipe(recipe)
                     if (captureMonitor) MachineMonitorEntries.appendInputs(monitorInputs, recipe)
                     hasSubTickParallelized = hasSubTickParallelized ||
@@ -146,7 +152,13 @@ object GTRecipeUtils {
         var actualParallels = 0L
         while (rp > 0) {
             val recipe = getRecipe.invoke(rp) ?: break
-            if (handleRecipeInput(this, recipe)) {
+            ctx?.beginOwnMutation()
+            val consumed = try {
+                handleRecipeInput(this, recipe)
+            } finally {
+                ctx?.endOwnMutation()
+            }
+            if (consumed) {
                 ctx?.deductRecipe(recipe)
                 if (captureMonitor) MachineMonitorEntries.appendInputs(monitorInputs, recipe)
                 actualParallels += recipe.longParallel
@@ -172,7 +184,7 @@ object GTRecipeUtils {
         return result
     }
 
-    fun WorkableElectricMultiblockMachine.getMultipleRecipe(getRecipeSet: MutableSet<GTRecipe>, testBefore: (Any) -> Boolean, modifyRecipe: (GTRecipe) -> FastRecipeModify.ReduceResult, maxThread: Int, minDuration: Int, ctx: RecipeSearchContext? = null): GTRecipe? {
+    fun WorkableElectricMultiblockMachine.getMultipleRecipe(getRecipeSet: Collection<GTRecipe>, testBefore: (Any) -> Boolean, modifyRecipe: (GTRecipe) -> FastRecipeModify.ReduceResult, maxThread: Int, minDuration: Int, ctx: RecipeSearchContext? = null): GTRecipe? {
         if (!this.hasProxies()) return null
         val maxEUt = this.overclockVoltage
         if (maxEUt <= 0) return null
@@ -222,7 +234,12 @@ object GTRecipeUtils {
                 val plan = ctx.allocate(recipe, par)
                 if (plan != null) {
                     c = recipe.copy(this, plan.parallel, recipe.duration)
-                    ok = handleRecipeInput(this, c)
+                    ctx.beginOwnMutation()
+                    ok = try {
+                        handleRecipeInput(this, c)
+                    } finally {
+                        ctx.endOwnMutation()
+                    }
                     if (ok) ctx.deduct(recipe, c, plan) else ctx.markStale()
                 }
             } else {

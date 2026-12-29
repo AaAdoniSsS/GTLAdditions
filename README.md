@@ -99,7 +99,3 @@ In addition, there are also some defiled Part
 
 For further information, please consult the in-game GTLAdditions guide.
 
-## Third-Party Notices
-
-The cross-recipe thread engine under `integration/engine` originates from the GTLModular project and is distributed under the MIT License. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.
-

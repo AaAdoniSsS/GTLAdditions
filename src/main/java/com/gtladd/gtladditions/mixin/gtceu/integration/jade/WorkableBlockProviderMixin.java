@@ -7,7 +7,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-import com.gtladd.gtladditions.api.machine.IGTLAddMachine;
+import com.gtladd.gtladditions.api.machine.feature.IGTLAddMachine;
+import com.gtladd.gtladditions.config.GTLAddMachineMode;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -23,17 +24,17 @@ public class WorkableBlockProviderMixin {
             method = "write(Lnet/minecraft/nbt/CompoundTag;Lcom/gregtechceu/gtceu/api/capability/IWorkable;)V",
             at = @At("TAIL"),
             remap = false)
-    private void gtladditions$markConcurrent(CompoundTag tag, IWorkable workable, CallbackInfo ci) {
-        if (workable instanceof IGTLAddMachine addMachine && addMachine.getAddMode().isConcurrent()) {
-            tag.putBoolean("gtladditions_concurrent", true);
+    private void gtladditions$markConcurrent(CompoundTag data, IWorkable capability, CallbackInfo ci) {
+        if (capability instanceof IGTLAddMachine addMachine && addMachine.getAddMode() == GTLAddMachineMode.CONCURRENT_MODE) {
+            data.putBoolean("gtladditions_concurrent", true);
         }
     }
 
     @Inject(method = "addTooltip", at = @At("HEAD"), cancellable = true, remap = false)
-    private void gtladditions$hideProgressForConcurrent(CompoundTag tag, ITooltip tooltip, Player player,
-                                                        BlockAccessor accessor, BlockEntity blockEntity,
+    private void gtladditions$hideProgressForConcurrent(CompoundTag capData, ITooltip tooltip, Player player,
+                                                        BlockAccessor block, BlockEntity blockEntity,
                                                         IPluginConfig config, CallbackInfo ci) {
-        if (tag.getBoolean("gtladditions_concurrent")) {
+        if (capData.getBoolean("gtladditions_concurrent")) {
             ci.cancel();
         }
     }

@@ -21,12 +21,19 @@ public class ConfigHolder {
     }
 
     @Configurable
-    @Configurable.Comment("config.gtladditions.option.isMultiple.comment")
-    public GTLAddMachineMode isMultiple = GTLAddMachineMode.EQUALLY_DIVIDED_MODE;
+    @Configurable.Comment("config.gtladditions.option.machineMode.comment")
+    public GTLAddMachineMode machineMode = GTLAddMachineMode.EXTREME_MODE;
     @Configurable
     @Configurable.Range(min = 5, max = 200)
     public int limitDuration = 20;
     @Configurable
     @Configurable.Range(min = 1, max = 1200)
     public int spawnRefreshInterval = 200;
+    @Configurable
+    @Configurable.Comment("config.gtladditions.option.truncateJadeOutputs.comment")
+    public boolean truncateJadeOutputs = true;
+    @Configurable
+    @Configurable.Range(min = 10, max = 50)
+    @Configurable.Comment("config.gtladditions.option.jadeOutputLimit.comment")
+    public int jadeOutputLimit = 20;
 }

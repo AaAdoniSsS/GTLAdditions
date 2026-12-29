@@ -11,7 +11,7 @@ import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 
 import net.minecraft.nbt.CompoundTag;
 
-import com.gtladd.gtladditions.api.machine.IEnergyMachine;
+import com.gtladd.gtladditions.api.machine.feature.IEnergyMachine;
 import com.gtladd.gtladditions.utils.GTRecipeUtils;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
