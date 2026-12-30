@@ -11,7 +11,6 @@ import com.gregtechceu.gtceu.api.recipe.lookup.GTRecipeLookup
 import com.gtladd.gtladditions.api.machine.MultipleRecipesMachine
 import com.gtladd.gtladditions.api.machine.feature.ICoilMachine
 import com.gtladd.gtladditions.api.recipe.FastRecipeModify
-import com.gtladd.gtladditions.api.recipe.MultiGTRecipeType
 import com.gtladd.gtladditions.api.recipe.OptimizedRecipeSearch
 import com.gtladd.gtladditions.api.recipe.ledger.RecipeSearchContext
 import com.gtladd.gtladditions.config.GTLAddMachineMode
@@ -118,6 +117,8 @@ open class MultipleRecipesLogic(private val gtlAddMachine: MultipleRecipesMachin
 
     open fun getLookup(): GTRecipeLookup = machine.recipeType.lookup
 
+    open fun checkRecipeType(recipe: GTRecipe) = recipe.type == machine.recipeType
+
     override fun onRecipeFinish() {
         if (finishRecipeAndContinue {
                 gtlAddMachine.withSearchContext { ctx ->
@@ -141,7 +142,7 @@ open class MultipleRecipesLogic(private val gtlAddMachine: MultipleRecipesMachin
         duration = 0
     }
 
-    open fun checkConditionsOnly(recipe: GTRecipe): Boolean = (if (machine.recipeType is MultiGTRecipeType) (machine.recipeType as MultiGTRecipeType).getRecipeTypes().any { it == recipe.recipeType } else recipe.recipeType == machine.recipeType) &&
+    open fun checkConditionsOnly(recipe: GTRecipe): Boolean = checkRecipeType(recipe) &&
         recipe.euTier <= getMachine().getTier() && recipe.checkConditions(machine.recipeLogic).isSuccess &&
         (machine as? ICoilMachine)?.let { coil ->
             val temp = coil.coilType.coilTemperature + 100L * (0 maxToInt (getMachine().getTier() - 2))

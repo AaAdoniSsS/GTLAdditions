@@ -6,6 +6,7 @@ import com.gregtechceu.gtceu.api.gui.fancy.TabsWidget
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity
 import com.gregtechceu.gtceu.api.machine.fancyconfigurator.CombinedDirectionalFancyConfigurator
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic
+import com.gregtechceu.gtceu.api.recipe.GTRecipe
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType
 import com.gregtechceu.gtceu.api.recipe.lookup.GTRecipeLookup
 
@@ -15,6 +16,7 @@ import com.gtladd.gtladditions.api.machine.feature.IMultipleRecipeTypeMachine
 import com.gtladd.gtladditions.api.machine.gui.GTLAddMachineModeFancyConfigurator
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
 import com.gtladd.gtladditions.api.machine.logic.BatchMultipleRecipesLogic
+import com.gtladd.gtladditions.api.recipe.MultiGTRecipeType
 
 open class MultipleRecipesTypesMachine(holder: IMachineBlockEntity) : MultipleRecipesMachine(holder), IMultipleRecipeTypeMachine {
 
@@ -47,5 +49,7 @@ open class MultipleRecipesTypesMachine(holder: IMachineBlockEntity) : MultipleRe
         BatchMultipleRecipesLogic(typesMachine) {
 
         override fun getLookup(): GTRecipeLookup = typesMachine.multiRecipeType.lookup
+
+        override fun checkRecipeType(recipe: GTRecipe) = (typesMachine.multiRecipeType as? MultiGTRecipeType)?.getRecipeTypes()?.any { it == recipe.type } ?: super.checkRecipeType(recipe)
     }
 }
