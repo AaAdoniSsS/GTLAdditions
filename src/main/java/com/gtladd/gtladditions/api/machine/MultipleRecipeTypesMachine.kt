@@ -12,12 +12,22 @@ import com.gregtechceu.gtceu.api.recipe.GTRecipeType
 import net.minecraft.network.chat.Component
 
 import com.gtladd.gtladditions.api.machine.feature.IMultipleRecipeTypeMachine
+import com.gtladd.gtladditions.api.machine.feature.IRecipeSearchProvider
 import com.gtladd.gtladditions.api.machine.gui.GTLAddMachineModeFancyConfigurator
 import com.gtladd.gtladditions.api.machine.gui.MultiblockDisplayText
 import com.gtladd.gtladditions.api.machine.logic.MultiRecipeTypesLogic
+import com.gtladd.gtladditions.api.recipe.ledger.RecipeSearchContext
 
 open class MultipleRecipeTypesMachine(holder: IMachineBlockEntity) :
-    WorkableElectricMultiblockMachine(holder), IMultipleRecipeTypeMachine {
+    WorkableElectricMultiblockMachine(holder), IMultipleRecipeTypeMachine, IRecipeSearchProvider {
+
+    private var searchCtx: RecipeSearchContext? = null
+
+    override fun getSearchContext(): RecipeSearchContext? = searchCtx
+
+    override fun setSearchContext(ctx: RecipeSearchContext?) {
+        searchCtx = ctx
+    }
 
     override fun getRecipeLogic() = super.getRecipeLogic() as MultiRecipeTypesLogic
 

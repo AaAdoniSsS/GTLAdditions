@@ -49,8 +49,11 @@ class MultiRecipeTypesLogic(private val multiTypeMachine: MultipleRecipeTypesMac
         lastOriginRecipe = null
         recipeStatus = null
         if (this.isLock && lockRecipe != null) {
-            this.lastOriginRecipe = lockRecipe
-            multiTypeMachine.modifyRecipe(lockRecipe)?.let { if (checkRecipe(it)) setupRecipe(it) }
+            multiTypeMachine.withSearchContext { ctx ->
+                this.lastOriginRecipe = lockRecipe
+                ctx?.setOriginRecipe(lockRecipe)
+                multiTypeMachine.modifyRecipe(lockRecipe)?.let { if (checkRecipe(it)) setupRecipe(it) }
+            }
         } else {
             multiTypeMachine.withSearchContext { ctx ->
                 if (ctx != null) {
@@ -83,6 +86,7 @@ class MultiRecipeTypesLogic(private val multiTypeMachine: MultipleRecipeTypesMac
             this.status = Status.WORKING
             this.progress = 0
             this.duration = recipe.duration
+            ctx?.deductRecipe(recipe)
         }
     }
 
@@ -111,6 +115,7 @@ class MultiRecipeTypesLogic(private val multiTypeMachine: MultipleRecipeTypesMac
                 if (checkRecipe(modify)) {
                     if (isLock) lockRecipe = it
                     lastOriginRecipe = it
+                    multiTypeMachine.getActiveSearchContext()?.setOriginRecipe(it)
                     setupRecipe(modify)
                     return true
                 }
@@ -120,7 +125,14 @@ class MultiRecipeTypesLogic(private val multiTypeMachine: MultipleRecipeTypesMac
     }
 
     override fun onRecipeFinish() {
-        if (finishRecipeAndContinue { lastOriginRecipe?.let { handleSearchingRecipes(it) } ?: false }) return
+        if (finishRecipeAndContinue {
+                multiTypeMachine.withSearchContext {
+                    lastOriginRecipe?.let { handleSearchingRecipes(it) } ?: false
+                }
+            }
+        ) {
+            return
+        }
         progress = 0
         duration = 0
     }
@@ -132,10 +144,10 @@ class MultiRecipeTypesLogic(private val multiTypeMachine: MultipleRecipeTypesMac
 
     override fun loadCustomPersistedData(tag: CompoundTag) {
         super.loadCustomPersistedData(tag)
-        if (tag.contains("eut")) eut = tag.getLong("eut")
+        eut = tag.getLong("eut")
     }
 
-    private fun checkConditionsOnly(recipe: GTRecipe): Boolean = (if (machine.recipeType is MultiGTRecipeType) (machine.recipeType as MultiGTRecipeType).getRecipeTypes().any { it == recipe.recipeType } else recipe.recipeType == machine.recipeType) &&
+    private fun checkConditionsOnly(recipe: GTRecipe): Boolean = (if (multiTypeMachine.multiRecipeType is MultiGTRecipeType) (multiTypeMachine.multiRecipeType as MultiGTRecipeType).getRecipeTypes().any { it == recipe.recipeType } else recipe.recipeType == multiTypeMachine.multiRecipeType) &&
         IGTRecipe.of(recipe).euTier <= multiTypeMachine.tier && recipe.checkConditions(this).isSuccess && (machine as? ICoilMachine)?.let { coilOk(it, recipe) } ?: true
 
     private fun coilOk(coil: ICoilMachine, recipe: GTRecipe): Boolean {
@@ -147,6 +159,6 @@ class MultiRecipeTypesLogic(private val multiTypeMachine: MultipleRecipeTypesMac
         return true
     }
 
-    private fun checkRecipe(recipe: GTRecipe): Boolean = matchRecipe(this.machine, recipe) &&
-        recipe.matchTickRecipe(machine).isSuccess && recipe.checkConditions(this).isSuccess && (machine as? ICoilMachine)?.let { coilOk(it, recipe) } ?: true
+    private fun checkRecipe(recipe: GTRecipe): Boolean = (if (multiTypeMachine.multiRecipeType is MultiGTRecipeType) (multiTypeMachine.multiRecipeType as MultiGTRecipeType).getRecipeTypes().any { it == recipe.recipeType } else recipe.recipeType == multiTypeMachine.multiRecipeType) &&
+        matchRecipe(this.machine, recipe) && recipe.matchTickRecipe(machine).isSuccess && recipe.checkConditions(this).isSuccess && (machine as? ICoilMachine)?.let { coilOk(it, recipe) } ?: true
 }
