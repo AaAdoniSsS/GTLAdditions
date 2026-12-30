@@ -20,6 +20,8 @@ import com.gtladd.gtladditions.api.machine.feature.IGTLAddMachine;
 import com.gtladd.gtladditions.api.machine.feature.IMultipleRecipeTypeMachine;
 import com.gtladd.gtladditions.api.machine.logic.BatchMultipleRecipesLogic;
 import com.gtladd.gtladditions.api.recipe.MultiGTRecipeType;
+import com.gtladd.gtladditions.common.machine.multiblock.controller.TimeSpaceDistorter;
+import com.gtladd.gtladditions.common.machine.multiblock.controller.TimeSpaceDistorterNew;
 import com.gtladd.gtladditions.config.GTLAddMachineMode;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -171,7 +173,14 @@ public class MachineModeProviderMixin {
             } else if (blockEntity.getMetaMachine() instanceof IRecipeLogicMachine logicMachine &&
                     logicMachine.getRecipeLogic() instanceof MultipleRecipesLogic) {
                         compoundTag.putInt("gtladditions_threads", 64);
-                    }
+                    } else
+                if (blockEntity.getMetaMachine() instanceof TimeSpaceDistorter timeSpaceDistorter) {
+                    int threads = timeSpaceDistorter.getThreads();
+                    if (threads > 0) compoundTag.putInt("gtladditions_threads", threads);
+                } else if (blockEntity.getMetaMachine() instanceof TimeSpaceDistorterNew timeSpaceDistorterNew) {
+                    int threads = timeSpaceDistorterNew.getThreads();
+                    if (threads > 0) compoundTag.putInt("gtladditions_threads", threads);
+                }
             if (blockEntity.getMetaMachine() instanceof IRecipeLogicMachine logicMachine) {
                 var recipeLogic = logicMachine.getRecipeLogic();
                 List<BatchMultipleRecipesLogic.BatchView> batches = null;

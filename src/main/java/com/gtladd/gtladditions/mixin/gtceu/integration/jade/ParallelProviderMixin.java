@@ -7,6 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 
 import com.gtladd.gtladditions.common.machine.multiblock.controller.OreProcessorMachine;
 import com.gtladd.gtladditions.common.machine.multiblock.controller.TimeSpaceDistorter;
+import com.gtladd.gtladditions.common.machine.multiblock.controller.TimeSpaceDistorterNew;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -29,6 +30,9 @@ public class ParallelProviderMixin {
         } else if (machine instanceof TimeSpaceDistorter timeSpaceDistorter) {
             if (timeSpaceDistorter.getThreads() <= 0) return;
             data.putLong("gtlcore:per_thread_parallel", timeSpaceDistorter.getMaxParallel());
+        } else if (machine instanceof TimeSpaceDistorterNew timeSpaceDistorterNew) {
+            if (timeSpaceDistorterNew.getThreads() <= 0) return;
+            data.putLong("gtlcore:per_thread_parallel", timeSpaceDistorterNew.getMaxParallel());
         }
     }
 }

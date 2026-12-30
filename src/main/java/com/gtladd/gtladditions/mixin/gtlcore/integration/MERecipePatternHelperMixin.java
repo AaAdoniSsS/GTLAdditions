@@ -6,6 +6,7 @@ import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
 
 import com.gtladd.gtladditions.common.machine.multiblock.controller.TimeSpaceDistorter;
+import com.gtladd.gtladditions.common.machine.multiblock.controller.TimeSpaceDistorterNew;
 import com.gtladd.gtladditions.common.machine.multiblock.controller.df.RecursiveReverseForge;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,7 +24,8 @@ public class MERecipePatternHelperMixin {
                                                         CallbackInfoReturnable<Set<GTRecipeType>> cir) {
         for (IMultiController controller : controllers) {
             var self = controller.self();
-            if (self instanceof TimeSpaceDistorter || self instanceof RecursiveReverseForge) {
+            if (self instanceof TimeSpaceDistorter || self instanceof TimeSpaceDistorterNew ||
+                    self instanceof RecursiveReverseForge) {
                 cir.setReturnValue(Set.of());
                 return;
             }

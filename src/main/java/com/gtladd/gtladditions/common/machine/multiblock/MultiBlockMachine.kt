@@ -59,6 +59,7 @@ import com.gtladd.gtladditions.common.machine.multiblock.controller.fl.FloatingL
 import com.gtladd.gtladditions.common.machine.multiblock.structure.FuguangSleek48Pattern
 import com.gtladd.gtladditions.common.machine.multiblock.structure.MultiBlockStructureA
 import com.gtladd.gtladditions.common.machine.multiblock.structure.MultiBlockStructureB
+import com.gtladd.gtladditions.common.machine.multiblock.structure.TimeSpaceDistorterNewPattern
 import com.gtladd.gtladditions.common.recipe.GTLAddRecipesTypes
 import com.gtladd.gtladditions.common.recipe.GTLAddRecipesTypes.BiosphereIIIType
 import com.gtladd.gtladditions.common.recipe.GTLAddRecipesTypes.CIRCUIT_RESONATIC_ASSEMBLE_RECIPES
@@ -861,16 +862,7 @@ object MultiBlockMachine {
 
     val TIME_SPACE_DISTORTER: MultiblockMachineDefinition = REGISTRATE.multiblock("time_space_distorter", ::TimeSpaceDistorter)
         .nonYAxisRotation()
-        .tooltipTextKey(
-            "gtceu.multiblock.time_space_distorter.tooltip.0".toComponent,
-            "gtceu.multiblock.time_space_distorter.tooltip.1".toComponent,
-            "gtceu.multiblock.time_space_distorter.tooltip.2".toComponent,
-            "gtceu.multiblock.time_space_distorter.tooltip.3".toComponent,
-            "gtceu.multiblock.time_space_distorter.tooltip.4".toComponent,
-            "gtceu.multiblock.time_space_distorter.tooltip.5".toComponent,
-            "gtceu.machine.hold_g.tooltip.0".toComponent,
-            "gtceu.machine.hold_g.tooltip.1".toComponent
-        )
+        .tooltipTextKey("tooltip.gtladditions.abandoned".toComponent)
         .tooltipTextParallelHatch()
         .tooltipTextLaser()
         .tooltipTextMultiRecipeTypes()
@@ -1852,6 +1844,90 @@ object MultiBlockMachine {
         .workableCasingRenderer(
             GTLCore.id("block/casings/dimensionally_transcendent_casing"),
             GTCEu.id("block/multiblock/cosmos_simulation")
+        )
+        .register()
+
+    // 结构由 Chronos_Compact496.schem 转为静态 Kotlin 数组（TimeSpaceDistorterNewPattern）；弦谱机制由 TimeSpaceDistorterNew 提供。
+    val TIME_SPACE_DISTORTER_NEW: MultiblockMachineDefinition = REGISTRATE.multiblock("time_space-distorter", ::TimeSpaceDistorterNew)
+        .nonYAxisRotation()
+        .tooltipTextKey(
+            "gtceu.multiblock.time_space_distorter.tooltip.0".toComponent,
+            "gtceu.multiblock.time_space_distorter.tooltip.1".toComponent,
+            "gtceu.multiblock.time_space_distorter.tooltip.2".toComponent,
+            "gtceu.multiblock.time_space_distorter.tooltip.3".toComponent,
+            "gtceu.multiblock.time_space_distorter.tooltip.4".toComponent,
+            "gtceu.multiblock.time_space_distorter.tooltip.5".toComponent,
+            "gtceu.machine.hold_g.tooltip.0".toComponent,
+            "gtceu.machine.hold_g.tooltip.1".toComponent
+        )
+        .tooltipTextParallelHatch()
+        .tooltipTextLaser()
+        .tooltipTextMultiRecipeTypes()
+        .tooltipTextMultiRecipeType(QFT_RECIPES, DISTORT_RECIPES)
+        .tooltipBuilder(GTLAddMachines.GTLAdd_ADD)
+        .recipeTypes(QFT_RECIPES, DISTORT_RECIPES)
+        .appearanceBlock(DIMENSION_INJECTION_CASING)
+        .pattern {
+            TimeSpaceDistorterNewPattern.STRUCTURE
+                .where("~", controller(blocks(it.get())))
+                .where(
+                    "B",
+                    blocks(DIMENSION_INJECTION_CASING.get())
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), IMPORT_ITEMS))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), EXPORT_ITEMS))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), IMPORT_FLUIDS))
+                        .or(GTLAddPredicates.abilitiesExcept(ME_RECIPE_PATTERN_BUFFER.get(), EXPORT_FLUIDS))
+                        .or(abilities(INPUT_ENERGY).setMaxGlobalLimited(2))
+                        .or(abilities(MAINTENANCE).setExactLimit(1))
+                        .or(abilities(INPUT_LASER).setMaxGlobalLimited(1))
+                        .or(abilities(PARALLEL_HATCH).setMaxGlobalLimited(1))
+                        .or(blocks(GTLAddMachines.VIENTIANE_TRANSCEIPTION_NODE.get()).setMaxGlobalLimited(5))
+                )
+                .where("F", blocks(RHENIUM_REINFORCED_ENERGY_GLASS.get()))
+                .where("C", blocks(DIMENSION_INJECTION_CASING.get()))
+                .where("U", blocks("kubejs:dyson_deployment_casing".getBlock))
+                .where("N", blocks("kubejs:dimensional_bridge_casing".getBlock))
+                .where("V", blocks(MANIPULATOR.get()))
+                .where("G", blocks(ChemicalHelper.getBlock(frameGt, MagnetohydrodynamicallyConstrainedStarMatter)))
+                .where("E", blocks(DIMENSIONALLY_TRANSCENDENT_CASING.get()))
+                .where("I", blocks("kubejs:force_field_glass".getBlock))
+                .where("X", blocks("kubejs:dimensional_stability_casing".getBlock))
+                .where("A", blocks(CREATE_CASING.get()))
+                .where("S", blocks(Blocks.BEACON))
+                .where("H", blocks(ChemicalHelper.getBlock(frameGt, QuantumChromodynamicallyConfinedMatter)))
+                .where("Z", blocks("kubejs:dimension_creation_casing".getBlock))
+                .where("W", blocks(HYPER_CORE.get()))
+                .where("M", blocks("gtceu:atomic_casing".getBlock))
+                .where("Y", blocks("kubejs:annihilate_core".getBlock))
+                .where("Q", blocks(Blocks.DIAMOND_BLOCK))
+                .where("P", blocks(ChemicalHelper.getBlock(frameGt, Infinity)))
+                .where("R", blocks(INFINITY_GLASS.get()))
+                .where("T", blocks("kubejs:dyson_control_casing".getBlock))
+                .where("[", blocks("kubejs:create_aggregatione_core".getBlock))
+                .where("L", blocks("kubejs:eternity_coil_block".getBlock))
+                .where("O", blocks(ChemicalHelper.getBlock(frameGt, Eternity)))
+                .where("K", blocks("kubejs:molecular_coil".getBlock))
+                .where("J", blocks(QFT_COIL.get()))
+                .where("D", blocks("kubejs:uruium_coil_block".getBlock))
+                .where("a", blocks("gtceu:black_metal_sheet".getBlock))
+                .where("b", blocks("gtlcore:iridium_casing".getBlock))
+                .where("c", blocks("gtlcore:naquadah_alloy_casing".getBlock))
+                .where("d", blocks("gtlcore:component_assembly_line_casing_max".getBlock))
+                .where("e", blocks("minecraft:amethyst_block".getBlock))
+                .where("f", blocks("gtlcore:sps_casing".getBlock))
+                .where("g", blocks("kubejs:high_strength_concrete".getBlock))
+                .where("h", blocks("gtceu:draconium_frame".getBlock))
+                .where("i", LampPatternHelper.predicate(DyeColor.YELLOW, true, true, true, false))
+                .where("j", LampPatternHelper.predicate(DyeColor.WHITE, true, true, true, false))
+                .where("l", blocks("kubejs:space_elevator_internal_support".getBlock))
+                .where("m", blocks("gtceu:heat_vent".getBlock))
+                .where("o", blocks("gtlcore:hyper_mechanical_casing".getBlock))
+                .where("p", blocks("gtlcore:enhance_hyper_mechanical_casing".getBlock))
+                .build()
+        }
+        .workableCasingRenderer(
+            GTLCore.id("block/casings/dimension_injection_casing"),
+            GTCEu.id("block/multiblock/fusion_reactor")
         )
         .register()
 

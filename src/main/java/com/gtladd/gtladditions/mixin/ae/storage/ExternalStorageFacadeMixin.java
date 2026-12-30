@@ -1,5 +1,7 @@
 package com.gtladd.gtladditions.mixin.ae.storage;
 
+import org.gtlcore.gtlcore.integration.ae2.storagegraph.ExternalInventoryIdentity;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -49,18 +51,20 @@ public abstract class ExternalStorageFacadeMixin implements IMEStorage, ITargete
     @Override
     public void forEachAvailableStack(StorageTreeReader.AccumulateConsumer sink) {
         var self = (ExternalStorageFacade) (Object) this;
+        // 创箱、创罐在 core 图存储里按 Integer.MAX_VALUE 报可用量；库存缓存读取器也保持同一上限。
+        boolean infinite = ExternalInventoryIdentity.isInfinite(self);
         if (this.extractableOnly) {
             var counter = new KeyCounter();
             ((MEStorage) this).getAvailableStacks(counter);
             for (var entry : counter) {
-                sink.accumulate(self, entry.getKey(), entry.getLongValue());
+                sink.accumulate(self, entry.getKey(), infinite ? Integer.MAX_VALUE : entry.getLongValue());
             }
             return;
         }
         for (int i = 0, slots = self.getSlots(); i < slots; i++) {
             var stack = self.getStackInSlot(i);
             if (stack != null && stack.amount() > 0) {
-                sink.accumulate(self, stack.what(), stack.amount());
+                sink.accumulate(self, stack.what(), infinite ? Integer.MAX_VALUE : stack.amount());
             }
         }
     }

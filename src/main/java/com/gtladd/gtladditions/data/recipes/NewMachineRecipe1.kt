@@ -27,7 +27,6 @@ import com.gregtechceu.gtceu.common.data.GTRecipeTypes.ASSEMBLER_RECIPES
 import com.gregtechceu.gtceu.common.data.GTRecipeTypes.ASSEMBLY_LINE_RECIPES
 import com.gregtechceu.gtceu.data.recipe.CustomTags
 
-import net.minecraft.commands.arguments.item.ItemArgument.getItem
 import net.minecraft.data.recipes.FinishedRecipe
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
@@ -590,7 +589,7 @@ object NewMachineRecipe1 {
             .inputFluids(SpaceTime.getFluid(4096000))
             .inputFluids(Magmatter.getFluid(4096000))
             .inputFluids(Miracle.getFluid(100000))
-            .outputItems(MultiBlockMachine.TIME_SPACE_DISTORTER)
+            .outputItems(MultiBlockMachine.TIME_SPACE_DISTORTER_NEW)
             .EUt(VA[MAX] * 16384L).duration(57600)
             .stationResearch {
                 it.researchStack(QFT.asStack())

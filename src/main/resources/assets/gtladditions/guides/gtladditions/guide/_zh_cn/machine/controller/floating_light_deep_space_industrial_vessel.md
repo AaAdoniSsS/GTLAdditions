@@ -1,7 +1,7 @@
 ---
 navigation:
   title: 浮光号深空工业舰
-  icon: floating_light_deep_space_industrial_vessel
+  icon: floating_light_deep_space_industrial-vessel
   parent: controller/multiblock_controller.md
   position: 10
 item_ids:
