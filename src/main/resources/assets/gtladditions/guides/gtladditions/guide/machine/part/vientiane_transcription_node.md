@@ -24,7 +24,20 @@ item_ids:
 
 ## Meter Modes and Redstone Signal
 
-* Metering dose modes: Auto 100 + 10 mB, 10 mB only, and 100 mB only. Auto fills the hundreds digit first, then the tens digit.
-* Signal strength on a meter node's front: 0 stop supply; 1 input 10 mB; 4 input 200 mB; 7 input 400 mB; 10 input 600 mB; 13 input 800 mB; 15 input 100 mB; 14 recover old fluid (during rerolling).
+* Metering dose modes: Auto 100 + 10 mB, 10 mB only, and 100 mB only. Auto requests 100 mB until less than 100 mB remains, then 10 mB; 100 mB only stops when less than 100 mB remains.
+* A meter node's front outputs redstone signal strengths that are fixed codes for the requested amount (not a linear scale); the node only emits the following strengths:
+
+| Signal strength | Amount | When it is emitted |
+| --- | --- | --- |
+| 0 | Stop supply | No request |
+| 1 | 10 mB | Production top-up in 10 mB steps |
+| 4 | 200 mB | Survey sample of 200 mB |
+| 7 | 400 mB | Survey sample of 400 mB |
+| 10 | 600 mB | Survey sample of 600 mB |
+| 13 | 800 mB | Survey sample of 800 mB |
+| 14 | Recover old fluid | During rerolling |
+| 15 | 100 mB | Survey sample of 100 mB, or production top-up in 100 mB steps |
+
+* During surveying, 100/200/400/600/800 mB sample amounts output 15/4/7/10/13 respectively; during production only 1 (10 mB) and 15 (100 mB) are emitted. See [Time Space Distorter](../controller/time_space_distorter.md) for stages and dose modes.
 * During the reroll window, the Time Space Distorter automatically empties Infinity, Hypogen and Spacetime from its LV Huge Input Hatches, so external recovery is no longer required; meter nodes still output 14 and stop normal supply.
 * Node hints: the Pulse Switch receives a rising-edge pulse on the front; a Meter emits its signal on the front and requires the matching LV Huge Input Hatch directly to its right.

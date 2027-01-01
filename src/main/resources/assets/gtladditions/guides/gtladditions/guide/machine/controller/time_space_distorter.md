@@ -31,6 +31,25 @@ item_ids:
 * Production recipes do not run while surveying; they run after merging. Exit production before surveying remaining unfinished chords.
 * The [Vientiane Transcription Nodes](../part/vientiane_transcription_node.md) in the structure provide the pulse switch and the three meters. With full wiring (pulse switch + three meters), a continuously strobing external clock can advance the survey automatically, and each meter stops requesting fluid once its target is reached.
 
+## Meter Nodes and Redstone Signals
+
+* The Infinity Meter, Hypogen Meter and Spacetime Meter nodes request fluid for their chord via the **redstone signal strength emitted on the front**. The strength is a fixed code, not proportional to the amount; a meter node only emits the strengths in the table below:
+
+| Signal strength | Amount | When it is emitted |
+| --- | --- | --- |
+| 0 | Stop supply | No request (not this chord's turn, not merged, not solved, or target already reached) |
+| 1 | 10 mB | Production top-up in 10 mB steps |
+| 4 | 200 mB | Survey sample stage for 200 mB |
+| 7 | 400 mB | Survey sample stage for 400 mB |
+| 10 | 600 mB | Survey sample stage for 600 mB |
+| 13 | 800 mB | Survey sample stage for 800 mB |
+| 14 | Recover old fluid | Fully wired and the cycle is due (Rerolling) |
+| 15 | 100 mB | Survey sample stage for 100 mB, or production top-up in 100 mB steps |
+
+* Surveying: when it is this chord's turn and the current stage needs its sample fluid, 100/200/400/600/800 mB output signal strengths 15/4/7/10/13 respectively; the meter outputs 0 when the chord is not selected, it is not this chord's turn, or the current stage is already satisfied.
+* Production: only 1 (10 mB) and 15 (100 mB) are emitted, as selected by the node GUI's **Metering dose** mode. **Auto 100 + 10 mB** requests 100 mB until less than 100 mB remains, then 10 mB; **10 mB only** always requests 10 mB; **100 mB only** requests 100 mB only while at least 100 mB remains and stops below that.
+* The Pulse Switch only reads a rising edge on its front and does not use signal strength. See [Vientiane Transcription Node](../part/vientiane_transcription_node.md) for node roles and dose modes.
+
 ## Chord Supply and Boosted Uses
 
 * After merging, only merged chords take part in the boost and require fluid; every merged chord must exactly reach its production dose. Chord fluids can only be supplied through LV Huge Input Hatches (each has 1 input slot); chord fluid in any other hatch is not recognized, metered, drained or consumed. Only one LV Huge Input Hatch may hold a given chord fluid; empty that hatch before retrying a misfilled slot.

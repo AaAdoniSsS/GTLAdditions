@@ -292,14 +292,17 @@ object GTRecipeUtils {
         this.tickInputs.contentModify(parallel)
         this.tickOutputs.contentModify(parallel)
         val o = copyContentChances(holder, this, parallel)
-        this.outputs.replaceAll { t, _ -> o[t] }
+        // o 中缺失的输出能力表示本批全未掷中；写回 null 会让下游按 List 读取时 NPE。
+        this.outputs.clear()
+        this.outputs.putAll(o)
         return this
     }
 
     fun GTRecipe.modifyNotTick(holder: IRecipeLogicMachine, parallel: Long): GTRecipe {
         this.inputs.contentModify(parallel)
         val o = copyContentChances(holder, this, parallel)
-        this.outputs.replaceAll { t, _ -> o[t] }
+        this.outputs.clear()
+        this.outputs.putAll(o)
         return this
     }
 
